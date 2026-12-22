@@ -1,0 +1,2345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>After Dark — a hostel stealth game</title>
+<style>
+  :root{
+    --bg-deep:#0c0e15;
+    --panel:#161a26;
+    --panel-2:#1d2233;
+    --corridor:#20263a;
+    --wall:#2c3247;
+    --line:#343c56;
+    --amber:#e8a33d;
+    --amber-dim:#7a5a26;
+    --danger:#e0475f;
+    --danger-dim:#7a2732;
+    --cyan:#49c2d1;
+    --cyan-dim:#265a61;
+    --text:#eef1f7;
+    --text-dim:#8891a8;
+    --mono: 'Consolas','Menlo','SFMono-Regular',monospace;
+    --sans: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent; user-select:none;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg-deep); color:var(--text);
+    font-family:var(--sans);
+    display:flex; align-items:center; justify-content:center;
+    min-height:100vh; min-height:100dvh; overflow:hidden;
+  }
+  #app{
+    width:100%; max-width:920px; height:100vh; height:100dvh; max-height:900px;
+    display:flex; flex-direction:column; position:relative;
+    overflow:hidden;
+    background:
+      radial-gradient(ellipse at 50% -10%, #1a2032 0%, var(--bg-deep) 60%);
+    border-left:1px solid var(--line); border-right:1px solid var(--line);
+  }
+  .screen{ position:absolute; inset:0; display:none; flex-direction:column; }
+  .screen.active{ display:flex; }
+
+  /* ---------- MENU ---------- */
+  #menu{ padding:32px 28px; overflow-y:auto; overflow-x:hidden; }
+  .eyebrow{
+    font-family:var(--mono); font-size:11px; letter-spacing:.28em; color:var(--cyan);
+    text-transform:uppercase; margin-bottom:10px;
+  }
+  h1.title{
+    font-family:var(--sans); font-weight:800; font-size:clamp(32px,7vw,48px);
+    letter-spacing:-0.02em; margin:0 0 4px 0; line-height:1;
+  }
+  .title-sub{ color:var(--text-dim); font-size:14px; margin-bottom:26px; }
+  .role-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:22px; }
+  @media(max-width:520px){ .role-grid{grid-template-columns:1fr;} }
+  .role-card{ min-width:0; }
+  .role-card{
+    background:var(--panel); border:1.5px solid var(--line); border-radius:10px;
+    padding:18px; cursor:pointer; transition:.15s; position:relative;
+  }
+  .role-card:hover{ border-color:var(--cyan); }
+  .role-card.selected{ border-color:var(--amber); background:var(--panel-2); }
+  .diff-grid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  @media(max-width:520px){ .diff-grid{grid-template-columns:1fr;} }
+  .diff-card{
+    min-width:0;
+    background:var(--panel-2); border:1.5px solid var(--line); border-radius:8px;
+    padding:12px; cursor:pointer; transition:.15s;
+  }
+  .diff-card:hover{ border-color:var(--cyan); }
+  .diff-card.selected{ border-color:var(--amber); background:#2a2214; }
+  .diff-name{ font-size:14px; font-weight:700; margin-bottom:4px; }
+  .diff-desc{ font-size:11.5px; color:var(--text-dim); line-height:1.4; }
+  .role-badge{ font-family:var(--mono); font-size:11px; letter-spacing:.15em; color:var(--text-dim); text-transform:uppercase; }
+  .role-name{ font-size:20px; font-weight:700; margin:6px 0 8px 0; }
+  .role-desc{ font-size:13px; color:var(--text-dim); line-height:1.5; }
+  .rules{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:16px 18px; margin-bottom:22px;
+  }
+  .rules h3{ margin:0 0 10px 0; font-size:12px; letter-spacing:.15em; color:var(--cyan); font-family:var(--mono); text-transform:uppercase;}
+  .rules ul{ margin:0; padding-left:18px; font-size:13px; color:var(--text-dim); line-height:1.7; }
+  .rules b{ color:var(--text); font-weight:600; }
+  #startBtn{
+    width:100%; padding:16px; font-size:15px; font-weight:700; letter-spacing:.04em;
+    background:var(--amber); color:#1a1200; border:none; border-radius:8px; cursor:pointer;
+    text-transform:uppercase; font-family:var(--sans);
+  }
+  #startBtn:disabled{ background:#3a3d47; color:#70747f; cursor:not-allowed; }
+
+  /* ---------- LEADERBOARD ---------- */
+  #leaderboard{ padding:32px 28px; overflow-y:auto; overflow-x:hidden; }
+  #lbStatus{ color:var(--text-dim); font-size:13px; margin:4px 0 18px 0; font-family:var(--mono); }
+  #lbList{ display:flex; flex-direction:column; gap:8px; }
+  .lb-row{
+    display:flex; align-items:center; gap:12px;
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    padding:11px 14px; overflow:hidden; max-width:100%;
+  }
+  .lb-row.top3{ border-color:var(--amber); background:var(--panel-2); }
+  .lb-rank{
+    font-family:var(--mono); font-weight:700; font-size:15px; color:var(--text-dim);
+    width:26px; flex-shrink:0;
+  }
+  .lb-row.top3 .lb-rank{ color:var(--amber); }
+  .lb-info{ flex:1; min-width:0; }
+  .lb-name{ font-weight:700; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lb-meta{ font-family:var(--mono); font-size:11px; color:var(--text-dim); margin-top:2px; }
+  .lb-score{ font-family:var(--mono); font-weight:700; font-size:17px; color:var(--amber); flex-shrink:0; }
+
+  /* ---------- GAME ---------- */
+  #game{ min-height:0; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; -ms-overflow-style:none; }
+  #game::-webkit-scrollbar{ display:none; width:0; height:0; }
+  .hud-top{
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; row-gap:4px;
+    padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--line);
+    font-family:var(--mono); font-size:12px;
+  }
+  .hud-chip{ display:flex; align-items:center; gap:6px; color:var(--text-dim); min-width:0; }
+  .hud-chip span, .hud-chip b{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hud-chip b{ color:var(--text); font-weight:700; }
+  #objectiveBar{
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    background:linear-gradient(to bottom, #201a0e, #1a1610);
+    border-bottom:1px solid #4a3a1a;
+    padding:9px 14px; font-family:var(--sans); font-size:13.5px; font-weight:600;
+    color:var(--amber); letter-spacing:.01em;
+  }
+  #objectiveBar b{ color:#fff2cf; font-weight:700; }
+  #etaBanner{
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    background:var(--danger-dim); color:#ffdde1; font-family:var(--mono); font-weight:700;
+    font-size:12.5px; letter-spacing:.04em; padding:7px; text-transform:uppercase;
+    animation:pulse 1s infinite;
+  }
+  .dot{ width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .dot.calm{ background:var(--cyan); box-shadow:0 0 6px var(--cyan); }
+  .dot.alert{ background:var(--danger); box-shadow:0 0 8px var(--danger); animation:pulse 0.6s infinite; }
+  .dot.off{ background:#4a9d5f; box-shadow:0 0 6px #4a9d5f; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.35;} }
+
+  #stage-wrap{ position:relative; flex:1; min-height:160px; background:#0a0c12; overflow:hidden; }
+  #stage{ display:block; width:100%; height:100%; }
+  .scanlines{
+    position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(to bottom, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 2px, transparent 4px);
+    mix-blend-mode:overlay;
+  }
+  .vignette{
+    position:absolute; inset:0; pointer-events:none;
+    box-shadow: inset 0 0 120px 40px rgba(0,0,0,0.55);
+  }
+  #grain{
+    position:absolute; inset:0; pointer-events:none;
+    opacity:0.05; mix-blend-mode:overlay;
+    background-repeat:repeat;
+  }
+  #alertTint{
+    position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(ellipse at 50% 40%, rgba(224,71,95,0.22) 0%, rgba(224,71,95,0.06) 55%, rgba(224,71,95,0) 85%);
+    opacity:0; transition:opacity 0.5s ease;
+  }
+  #flash-feed{
+    position:absolute; top:10px; left:50%; transform:translateX(-50%);
+    display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none;
+    width:90%;
+  }
+  .flash-msg{
+    background:rgba(20,22,32,0.92); border:1px solid var(--danger); color:var(--text);
+    padding:7px 14px; border-radius:6px; font-size:12.5px; font-family:var(--mono);
+    animation:fadein .2s ease-out;
+  }
+  .flash-msg.info{ border-color:var(--cyan); }
+  .flash-msg.good{ border-color:#4a9d5f; }
+  @keyframes fadein{ from{opacity:0; transform:translateY(-6px);} to{opacity:1; transform:translateY(0);} }
+
+  #floor-label{
+    position:absolute; top:10px; left:10px; font-family:var(--mono); font-size:11px;
+    color:var(--text-dim); background:rgba(10,12,18,0.7); padding:4px 8px; border-radius:5px;
+    max-width:55%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+
+  .hud-bottom{
+    background:var(--panel); border-top:1px solid var(--line); padding:12px 14px 16px 14px;
+    display:flex; flex-direction:column; gap:10px;
+    flex-shrink:0;
+  }
+  .action-row{ display:flex; gap:8px; flex-wrap:wrap; min-height:38px; max-height:26vh; overflow-y:auto; }
+  .btn{
+    font-family:var(--sans); font-size:12.5px; font-weight:600; letter-spacing:.02em;
+    padding:9px 14px; border-radius:7px; border:1px solid var(--line); background:var(--panel-2);
+    color:var(--text); cursor:pointer; white-space:nowrap;
+  }
+  .btn:active{ transform:scale(0.97); }
+  .btn.primary{ background:var(--amber); color:#1a1200; border-color:var(--amber); }
+  .btn.danger{ background:var(--danger); color:#2a0006; border-color:var(--danger); }
+  .btn.ghost{ background:transparent; }
+
+  .control-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .dpad{ display:flex; gap:8px; }
+  .dbtn{
+    width:52px; height:44px; border-radius:8px; border:1px solid var(--line);
+    background:var(--panel-2); color:var(--text); font-size:18px; display:flex;
+    align-items:center; justify-content:center; cursor:pointer;
+  }
+  .dbtn:active{ background:var(--cyan-dim); }
+  #modeBtn{
+    padding:10px 16px; border-radius:8px; border:1px solid var(--line); cursor:pointer;
+    font-family:var(--mono); font-size:12px; letter-spacing:.08em; text-transform:uppercase;
+  }
+  #modeBtn.sneak{ background:var(--panel-2); color:var(--cyan); border-color:var(--cyan-dim); }
+  #modeBtn.run{ background:var(--danger-dim); color:#ffb9c2; border-color:var(--danger); }
+
+  /* ---------- END ---------- */
+  #end{ align-items:center; justify-content:center; text-align:center; padding:30px; overflow-y:auto; }
+  #end .icon{ font-size:54px; margin-bottom:10px; }
+  #end h2{ font-size:30px; margin:0 0 10px 0; }
+  #end p{ color:var(--text-dim); font-size:14px; max-width:360px; line-height:1.6; margin-bottom:26px;}
+  #end .btn{ padding:13px 26px; font-size:14px; }
+  #scorePanel{
+    text-align:left; max-width:380px; margin:0 0 14px 0;
+    background:var(--panel-2); border:1px solid var(--amber); border-radius:8px;
+    padding:14px 16px; display:flex; flex-direction:column; gap:6px;
+  }
+  #scoreTotalRow{
+    font-family:var(--mono); font-size:20px; font-weight:700; color:var(--amber);
+    letter-spacing:.04em;
+  }
+  #scoreLines{ display:flex; flex-direction:column; gap:3px; margin:4px 0 2px 0; }
+  #bestScoreRow{
+    font-family:var(--mono); font-size:11px; color:var(--text-dim);
+    border-top:1px solid var(--line); padding-top:6px; margin-top:2px;
+  }
+  #endDebrief{
+    text-align:left; max-width:380px; margin:-8px 0 22px 0;
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    padding:12px 14px; display:flex; flex-direction:column; gap:6px;
+  }
+  .debrief-line{
+    font-family:var(--mono); font-size:11.5px; color:var(--text-dim); line-height:1.5;
+  }
+  .debrief-line::before{ content:"— "; color:var(--cyan); }
+
+  .helpBtn{
+    position:absolute; top:10px; right:10px; width:26px; height:26px; border-radius:50%;
+    background:rgba(10,12,18,0.7); border:1px solid var(--line); color:var(--text-dim);
+    font-family:var(--mono); font-size:13px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; z-index:5;
+  }
+  #legend{
+    position:absolute; bottom:8px; right:10px; display:flex; gap:12px;
+    background:rgba(10,12,18,0.7); border:1px solid var(--line); border-radius:6px;
+    padding:5px 10px; font-family:var(--mono); font-size:10.5px; color:var(--text-dim);
+  }
+  .legend-row{ display:flex; align-items:center; gap:5px; }
+  .lg-dot{ width:9px; height:9px; border-radius:50%; display:inline-block; }
+  .lg-you{ background:#eef1f7; }
+  .lg-warden{ background:#c9762f; }
+  .lg-student{ background:#5b6480; }
+  .lg-prof{ background:#9b6bd1; }
+
+  /* AFTER DARK presentation pass */
+  .sound-toggle{position:absolute;z-index:50;top:12px;right:14px;display:flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid rgba(232,163,61,.42);border-radius:999px;background:rgba(13,16,25,.88);color:#f4d9a5;font:600 11px var(--mono);letter-spacing:.06em;cursor:pointer;backdrop-filter:blur(10px);box-shadow:0 4px 18px #0008}
+  .sound-toggle:hover{border-color:var(--amber);background:#252033}
+  .sound-toggle.muted{color:#8b91a3;border-color:#41485c}
+  #menu,#leaderboard{padding-top:58px}
+  #stage-wrap{background:radial-gradient(ellipse at 50% 48%,#252b3d 0%,#090b12 78%);}
+  #stage{filter:saturate(1.12) contrast(1.06)}
+  .scanlines{opacity:.42}
+  .vignette{box-shadow:inset 0 0 150px 48px rgba(0,0,0,.68),inset 0 -28px 55px rgba(0,0,0,.25)}
+  .role-card,.diff-card,.rules,.lb-row{box-shadow:0 8px 28px rgba(0,0,0,.16)}
+  .role-card:hover,.diff-card:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(73,194,209,.10)}
+  #startBtn{box-shadow:0 7px 24px rgba(232,163,61,.16);transition:transform .15s,box-shadow .15s}
+  #startBtn:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(232,163,61,.28)}
+  @media(max-width:520px){.sound-toggle{top:8px;right:9px;padding:7px 9px}#menu,#leaderboard{padding-top:54px}}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <button id="soundToggle" class="sound-toggle" type="button" aria-label="Mute audio" title="Mute audio">🔊 <span>Sound</span></button>
+
+  <!-- MENU -->
+  <div class="screen active" id="menu">
+    <div class="eyebrow">A 2D STEALTH PROTOTYPE</div>
+    <h1 class="title">AFTER DARK</h1>
+    <div class="title-sub">Nine floors. One warden. Curfew's already started.</div>
+
+    <div class="rules" style="margin-bottom:14px;">
+      <h3>Your name</h3>
+      <input id="nameInput" type="text" maxlength="16" placeholder="For the leaderboard" style="width:100%; background:var(--panel-2); border:1.5px solid var(--line); border-radius:8px; color:var(--text); padding:11px 12px; font-family:var(--sans); font-size:14px;">
+    </div>
+
+    <div class="role-grid">
+      <div class="role-card" data-role="male">
+        <div class="role-badge">Play as</div>
+        <div class="role-name">Him</div>
+        <div class="role-desc">Sneak your bottle from the ground floor to <b>one specific room on the 8th</b>. First, find <b>a friend</b> — you'll be told which floor, but not who — to learn where to grab glasses for the drink.</div>
+      </div>
+      <div class="role-card" data-role="female">
+        <div class="role-badge">Play as</div>
+        <div class="role-name">Her</div>
+        <div class="role-desc">You're on the 8th floor and shouldn't be. First, find <b>a friend</b> — you'll be told which floor, but not who — to learn where your assignment is, then get back to <b>the common area on floor 1</b>.</div>
+      </div>
+    </div>
+
+    <div class="rules" style="margin-bottom:14px;">
+      <h3>Difficulty</h3>
+      <div class="diff-grid">
+        <div class="diff-card" data-diff="easy">
+          <div class="diff-name">Easy</div>
+          <div class="diff-desc">Slower warden, calmer floors, more forgiving timing.</div>
+        </div>
+        <div class="diff-card selected" data-diff="moderate">
+          <div class="diff-name">Moderate</div>
+          <div class="diff-desc">The default balance.</div>
+        </div>
+        <div class="diff-card" data-diff="hard">
+          <div class="diff-name">Hard</div>
+          <div class="diff-desc">Faster, sharper-eyed, more going wrong at once.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rules">
+      <h3>How it plays</h3>
+      <ol style="margin:0 0 14px 0; padding-left:20px; font-size:13px; color:var(--text-dim); line-height:1.7;">
+        <li><b style="color:var(--text);">Find your friend.</b> Their floor is announced at the start — but not who they are.</li>
+        <li><b style="color:var(--text);">They tell you where to find it</b> — glasses for the drink (him) or your assignment (her).</li>
+        <li><b style="color:var(--text);">Go get it</b>, then <b style="color:var(--text);">deliver it to a specific room on the 8th floor</b> (him) or <b style="color:var(--text);">get back to the common area on floor 1</b> (her) — undetected the whole way.</li>
+      </ol>
+      <ul>
+        <li><b>Sneak</b>: slow, quiet. <b>Run</b>: fast, loud.</li>
+        <li>The <b>warden</b> only sees what's in front of him — stay behind, not ahead.</li>
+        <li>Corridor people are mostly harmless, but a few will rat you out on sight.</li>
+        <li><b>Peek</b> doors first — green hides you, amber exposes you, red is instant trouble.</li>
+        <li>Lift/stairs can jam or break — for you and the warden. Floor-1 camera cycles on/off.</li>
+        <li>Rare <b>professor</b> spot-checks catch instantly. Rooms occasionally need <b>help</b>.</li>
+        <li>Scored on speed + stealth, times difficulty.</li>
+      </ul>
+    </div>
+
+    <button id="startBtn" disabled>Select a role to begin</button>
+    <button id="menuLbBtn" class="btn ghost" style="width:100%; margin-top:10px; padding:12px;">View Leaderboard</button>
+  </div>
+
+  <!-- GAME -->
+  <div class="screen" id="game">
+    <div class="hud-top">
+      <div class="hud-chip"><span class="dot calm" id="alertDot"></span><span id="alertText">CALM</span></div>
+      <div class="hud-chip" id="timerChip"><b id="timerText">0:00</b></div>
+      <div class="hud-chip">FLOOR <b id="floorNum">1</b> / 8</div>
+      <div class="hud-chip" id="cctvChip" style="display:none;"><span class="dot off" id="cctvDot"></span><span id="cctvText">CCTV OFF</span></div>
+    </div>
+
+    <div id="objectiveBar">🎯 <span id="objectiveText">Loading…</span></div>
+
+    <div id="etaBanner" style="display:none;">⚠ <span id="etaLabel">WARDEN INBOUND</span></div>
+
+    <div id="stage-wrap">
+      <canvas id="stage"></canvas>
+      <div class="scanlines"></div>
+      <div id="grain"></div>
+      <div id="alertTint"></div>
+      <div class="vignette"></div>
+      <div id="flash-feed"></div>
+      <div id="floor-label">— corridor —</div>
+      <div class="helpBtn" id="helpBtn">?</div>
+      <div id="legend">
+        <div class="legend-row"><span class="lg-dot lg-you"></span>You</div>
+        <div class="legend-row"><span class="lg-dot lg-warden"></span>Warden</div>
+        <div class="legend-row"><span class="lg-dot lg-student"></span>Student</div>
+        <div class="legend-row"><span class="lg-dot lg-prof"></span>Professor</div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="action-row" id="actionRow"></div>
+      <div class="control-row">
+        <div class="dpad">
+          <div class="dbtn" id="btnLeft">◀</div>
+          <div class="dbtn" id="btnRight">▶</div>
+        </div>
+        <div id="modeBtn" class="sneak">Mode: Sneak</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- END -->
+  <div class="screen" id="end">
+    <div class="icon" id="endIcon">🕯️</div>
+    <h2 id="endTitle">Caught</h2>
+    <p id="endText">You were spotted.</p>
+    <div id="scorePanel">
+      <div id="scoreTotalRow">SCORE: <span id="scoreTotal">0</span></div>
+      <div id="scoreLines"></div>
+      <div id="bestScoreRow">Best this session: <span id="bestScoreText">0</span></div>
+    </div>
+    <div id="endDebrief"></div>
+    <div id="lbSubmitStatus" style="font-family:var(--mono); font-size:11.5px; color:var(--text-dim); margin-bottom:14px;"></div>
+    <button class="btn primary" id="retryBtn">Play again</button>
+    <button class="btn ghost" id="endLbBtn" style="margin-top:8px;">View Leaderboard</button>
+  </div>
+
+  <!-- LEADERBOARD -->
+  <div class="screen" id="leaderboard">
+    <div class="eyebrow">SHARED &amp; PERSISTENT</div>
+    <h1 class="title" style="font-size:30px;">LEADERBOARD</h1>
+    <div id="lbStatus">Loading…</div>
+    <div id="lbList"></div>
+    <button class="btn primary" id="lbBackBtn" style="margin-top:16px;">Back</button>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= SHARED LEADERBOARD SETUP =================
+     This game uses a free Firebase Realtime Database as a shared,
+     persistent leaderboard — everyone who plays this same HTML file
+     writes to and reads from the same board.
+
+     ONE-TIME SETUP (about 3 minutes, free, no credit card):
+       1. Go to https://console.firebase.google.com and sign in.
+       2. Click "Add project" (skip Google Analytics, doesn't matter).
+       3. In the left sidebar: Build > Realtime Database > Create Database.
+          Pick any region, start in TEST MODE (open read/write — fine
+          for a casual leaderboard among friends).
+       4. Copy the database URL shown at the top of that page —
+          it looks like: https://YOUR-PROJECT-default-rtdb.REGION.firebasedatabase.app
+       5. Paste it below, replacing the placeholder text.
+       6. Save this file and share it — the leaderboard is now live
+          and shared for everyone who opens it.
+     ================================================================ */
+  const FIREBASE_DB_URL = "https://after-dark-602d3-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+  function leaderboardConfigured(){
+    return !!FIREBASE_DB_URL && FIREBASE_DB_URL.indexOf("PASTE_YOUR") === -1;
+  }
+
+  function firebaseErrorMessage(data, status){
+    const detail = data && (data.error || data.message);
+    return detail ? String(detail) : ('HTTP ' + status);
+  }
+
+  function submitScoreToLeaderboard(entry, onDone){
+    if(!leaderboardConfigured()){
+      if(onDone) onDone(false, 'Firebase database URL is not configured.');
+      return;
+    }
+    fetch(FIREBASE_DB_URL.replace(/\/$/, '') + "/leaderboard.json", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(entry)
+    }).then(async response=>{
+      let data = null;
+      try { data = await response.json(); } catch(_) {}
+      if(!response.ok || !data || !data.name){
+        if(onDone) onDone(false, firebaseErrorMessage(data, response.status));
+        return;
+      }
+      if(onDone) onDone(true, null);
+    }).catch(error=>{
+      if(onDone) onDone(false, error && error.message ? error.message : 'Network error');
+    });
+  }
+
+  function fetchLeaderboard(callback){
+    if(!leaderboardConfigured()){ callback(null); return; }
+    fetch(FIREBASE_DB_URL.replace(/\/$/, '') + "/leaderboard.json")
+      .then(async response=>{
+        let data = null;
+        try { data = await response.json(); } catch(_) {}
+        if(!response.ok) throw new Error(firebaseErrorMessage(data, response.status));
+        if(!data){ callback([]); return; }
+        const arr = Object.values(data).filter(e=>e && typeof e.score==='number');
+        arr.sort((a,b)=>b.score-a.score);
+        callback(arr.slice(0,50));
+      })
+      .catch(error=>callback({error: error && error.message ? error.message : 'Network error'}));
+  }
+
+
+  /* ================= AUDIO: Web Audio, no external assets ================= */
+  const AudioFX = (()=>{
+    let ac=null, master=null, ambience=null, ambienceGain=null, muted=false, lastStep=0;
+    function boot(){
+      if(!ac){
+        const Ctx=window.AudioContext||window.webkitAudioContext;
+        if(!Ctx) return false;
+        ac=new Ctx(); master=ac.createGain(); master.gain.value=muted?0:.62; master.connect(ac.destination);
+      }
+      if(ac.state==='suspended') ac.resume();
+      return true;
+    }
+    function tone(freq,duration,type='sine',volume=.12,slide=0){
+      if(!boot()||muted) return;
+      const o=ac.createOscillator(),g=ac.createGain(); o.type=type; o.frequency.setValueAtTime(freq,ac.currentTime);
+      if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),ac.currentTime+duration);
+      g.gain.setValueAtTime(.0001,ac.currentTime); g.gain.exponentialRampToValueAtTime(volume,ac.currentTime+.018); g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+duration);
+      o.connect(g);g.connect(master);o.start();o.stop(ac.currentTime+duration+.03);
+    }
+    function noise(duration=.16,volume=.05,filter=700){
+      if(!boot()||muted)return;
+      const n=Math.floor(ac.sampleRate*duration),b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);
+      for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+      const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();src.buffer=b;f.type='lowpass';f.frequency.value=filter;
+      g.gain.setValueAtTime(volume,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+duration);src.connect(f);f.connect(g);g.connect(master);src.start();
+    }
+    function startAmbience(){
+      if(!boot()||muted||ambience)return;
+      const o1=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),filter=ac.createBiquadFilter();
+      o1.type='sawtooth';o1.frequency.value=48;o2.type='sine';o2.frequency.value=51;filter.type='lowpass';filter.frequency.value=125;g.gain.value=.027;
+      o1.connect(filter);o2.connect(filter);filter.connect(g);g.connect(master);o1.start();o2.start();ambience={o1,o2};ambienceGain=g;
+    }
+    function stopAmbience(){if(ambience){try{ambience.o1.stop();ambience.o2.stop()}catch(e){} ambience=null;}}
+    function setMuted(v){muted=v;if(boot())master.gain.setTargetAtTime(muted?0:.62,ac.currentTime,.04);if(muted)stopAmbience();else if(document.getElementById('game')?.classList.contains('active'))startAmbience();updateButton();}
+    function updateButton(){const b=document.getElementById('soundToggle');if(!b)return;b.classList.toggle('muted',muted);b.innerHTML=muted?'🔇 <span>Muted</span>':'🔊 <span>Sound</span>';b.setAttribute('aria-label',muted?'Enable audio':'Mute audio');b.title=muted?'Enable audio':'Mute audio';}
+    function step(running){const now=performance.now();if(now-lastStep<(running?260:480))return;lastStep=now;noise(running?.11:.07,running?.055:.025,running?950:520);tone(running?82:58,.07,'sine',.035,-18);}
+    return {boot,setMuted,get muted(){return muted},updateButton,startAmbience,stopAmbience,step,ui(){tone(560,.075,'sine',.07,180)},door(){noise(.22,.075,430);tone(180,.16,'triangle',.045,-40)},alert(){tone(520,.14,'sawtooth',.09,-210);tone(310,.22,'sawtooth',.07,-100)},caught(){tone(240,.42,'sawtooth',.13,-175);tone(95,.55,'triangle',.12,-45)},win(){tone(523,.16,'sine',.10,0);setTimeout(()=>tone(659,.18,'sine',.10,0),120);setTimeout(()=>tone(784,.32,'sine',.12,0),250)},pickup(){tone(660,.10,'triangle',.08,180);setTimeout(()=>tone(880,.15,'sine',.07,0),75)}};
+  })();
+  document.getElementById('soundToggle').addEventListener('click',()=>{AudioFX.setMuted(!AudioFX.muted);AudioFX.ui();});
+  AudioFX.updateButton();
+
+  /* ================= CONFIG ================= */
+  const ROOM_FLOORS = [2,3,4,5,6,7,8];
+  const ALL_FLOORS = [1,2,3,4,5,6,7,8];
+  const ROOMS_PER_FLOOR = 12;
+  const STAIR_X = 0.6, LIFT_X = 14.4;
+  const CORRIDOR_MIN = 0, CORRIDOR_MAX = 15;
+  const SNEAK_SPEED = 0.95, RUN_SPEED = 2.15;
+  // CCTV cycle/downtime now come from S.diff.cctvCycle / S.diff.cctvDowntime
+  const WARDEN_SCHEDULE = [1,2,3,4,5,6,7,8,7,6,5,4,3,2];
+
+  const DIFFICULTY = {
+    easy: {
+      label: 'Easy',
+      wardenSpeed: 0.85,
+      visionAlignedSneak: 2.2, visionAlignedRun: 3.8,
+      visionUnalignedSneak: 0.7, visionUnalignedRun: 1.4,
+      alertVisionMult: 1.3,
+      dwellMin: 13, dwellMax: 22,
+      negativeChance: 0.10,
+      studentRangeSneak: 0.5, studentRangeRun: 1.3,
+      negativeChance: 0.14,
+      studentRangeSneak: 0.5, studentRangeRun: 1.3,
+      professorSpawnChance: 0.30, professorTimerMin: 80, professorTimerMax: 140,
+      professorFloorBiasChance: 0.12, professorSlots: 2,
+      professorDurationMin: 14, professorDurationMax: 24,
+      profRangeAlignedSneak: 1.6, profRangeAlignedRun: 3.0,
+      profRangeUnalignedSneak: 0.5, profRangeUnalignedRun: 1.1,
+      liftDownFreqMin: 50, liftDownFreqMax: 75, liftDownDurMin: 5, liftDownDurMax: 10,
+      stairsBlockFreqMin: 60, stairsBlockFreqMax: 95, stairsBlockDurMin: 7, stairsBlockDurMax: 14,
+      distressFreqMin: 120, distressFreqMax: 180, distressCountdownMin: 26, distressCountdownMax: 38,
+      graceSeconds: 4, alertRampSeconds: 1.8,
+      cctvCycle: 75, cctvDowntime: 8,
+      etaGranularity: 1,
+      npcCountWeights: [0.15, 0.40, 0.30, 0.15], // 0,1,2,3 — floors can be empty
+      scoreMult: 0.7
+    },
+    moderate: {
+      label: 'Moderate',
+      wardenSpeed: 1.25,
+      visionAlignedSneak: 3.6, visionAlignedRun: 6.2,
+      visionUnalignedSneak: 1.3, visionUnalignedRun: 2.5,
+      alertVisionMult: 1.9,
+      dwellMin: 6, dwellMax: 10,
+      negativeChance: 0.24,
+      studentRangeSneak: 0.85, studentRangeRun: 2.1,
+      negativeChance: 0.28,
+      studentRangeSneak: 0.8, studentRangeRun: 1.9,
+      professorSpawnChance: 0.78, professorTimerMin: 40, professorTimerMax: 70,
+      professorFloorBiasChance: 0.42, professorSlots: 3,
+      professorDurationMin: 24, professorDurationMax: 38,
+      profRangeAlignedSneak: 2.8, profRangeAlignedRun: 5.0,
+      profRangeUnalignedSneak: 1.1, profRangeUnalignedRun: 2.1,
+      liftDownFreqMin: 24, liftDownFreqMax: 38, liftDownDurMin: 12, liftDownDurMax: 22,
+      stairsBlockFreqMin: 27, stairsBlockFreqMax: 48, stairsBlockDurMin: 14, stairsBlockDurMax: 26,
+      distressFreqMin: 62, distressFreqMax: 95, distressCountdownMin: 13, distressCountdownMax: 20,
+      graceSeconds: 1.5, alertRampSeconds: 0.75,
+      cctvCycle: 52, cctvDowntime: 3,
+      etaGranularity: 1,
+      npcCountWeights: [0.06, 0.22, 0.32, 0.26, 0.14], // 0,1,2,3,4
+      scoreMult: 1.3
+    },
+    hard: {
+      label: 'Hard',
+      wardenSpeed: 1.75,
+      visionAlignedSneak: 5.2, visionAlignedRun: 8.5,
+      visionUnalignedSneak: 2.2, visionUnalignedRun: 3.8,
+      alertVisionMult: 2.4,
+      dwellMin: 3.5, dwellMax: 6.5,
+      negativeChance: 0.38,
+      studentRangeSneak: 1.3, studentRangeRun: 2.9,
+      negativeChance: 0.4,
+      studentRangeSneak: 1.15, studentRangeRun: 2.6,
+      professorSpawnChance: 0.95, professorTimerMin: 20, professorTimerMax: 36,
+      professorFloorBiasChance: 0.75, professorSlots: 4,
+      professorDurationMin: 30, professorDurationMax: 46,
+      profRangeAlignedSneak: 4.0, profRangeAlignedRun: 6.6,
+      profRangeUnalignedSneak: 1.8, profRangeUnalignedRun: 3.0,
+      liftDownFreqMin: 14, liftDownFreqMax: 24, liftDownDurMin: 16, liftDownDurMax: 30,
+      stairsBlockFreqMin: 15, stairsBlockFreqMax: 28, stairsBlockDurMin: 18, stairsBlockDurMax: 34,
+      distressFreqMin: 38, distressFreqMax: 60, distressCountdownMin: 9, distressCountdownMax: 14,
+      graceSeconds: 0.6, alertRampSeconds: 0.45,
+      cctvCycle: 45, cctvDowntime: 2,
+      etaGranularity: 5,
+      npcCountWeights: [0.02, 0.08, 0.20, 0.30, 0.28, 0.12], // 0,1,2,3,4,5
+      scoreMult: 2.2
+    }
+  };
+
+  function roomX(i){ return 2 + i; }
+  function rand(a,b){ return a + Math.random()*(b-a); }
+  function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+  function weightedRoomType(){
+    const r = Math.random();
+    if(r < 0.40) return 'friendly';
+    if(r < 0.75) return 'neutral';
+    return 'snitch';
+  }
+
+
+  function generateStudents(diff){
+    // Ambient corridor presence — mostly harmless, but some silently pose a risk.
+    // No way to tell which is which, and no interaction reveals it — that's the point.
+    const students = [];
+    const weights = diff.npcCountWeights;
+    ROOM_FLOORS.forEach(f=>{
+      const r = Math.random();
+      let cumulative = 0, count = weights.length-1;
+      for(let c=0; c<weights.length; c++){
+        cumulative += weights[c];
+        if(r < cumulative){ count = c; break; }
+      }
+      const usedX = [];
+      for(let i=0;i<count;i++){
+        let x;
+        let tries = 0;
+        do { x = rand(2.5, 12.5); tries++; }
+        while(usedX.some(ux=>Math.abs(ux-x)<1.3) && tries<12);
+        usedX.push(x);
+        const mobile = Math.random() < 0.5;
+        const disposition = Math.random() < diff.negativeChance ? 'negative' : 'neutral';
+        students.push({
+          floor: f, x, mobile, dir: Math.random()<0.5?-1:1,
+          disposition, cooldown:0, spottedFlash:0
+        });
+      }
+    });
+    return students;
+  }
+
+  /* ================= STATE ================= */
+  let S = null;
+  let bestScore = 0;
+
+  function newGame(gender, difficulty){
+    const diff = DIFFICULTY[difficulty] || DIFFICULTY.moderate;
+    const rooms = {};
+    ROOM_FLOORS.forEach(f=>{
+      rooms[f] = [];
+      for(let i=0;i<ROOMS_PER_FLOOR;i++) rooms[f].push({type: weightedRoomType(), revealed:false});
+    });
+
+    let winRoomIndex = -1;
+    if(gender==='male'){
+      winRoomIndex = Math.floor(rand(0,ROOMS_PER_FLOOR));
+      rooms[8][winRoomIndex].type = 'friendly';
+    }
+
+    const subGoalFloor = Math.random()<0.5 ? 4 : 5;
+    const subGoalRoomIdx = Math.floor(rand(0,ROOMS_PER_FLOOR));
+
+    const students = generateStudents(diff);
+
+    const friendFloor = ROOM_FLOORS[Math.floor(rand(0,ROOM_FLOORS.length))];
+    const friend = {
+      floor: friendFloor,
+      x: rand(3, 11),
+      dir: Math.random()<0.5?-1:1,
+      mobile: false,
+      talked: false
+    };
+
+    S = {
+      gender,
+      difficulty: difficulty || 'moderate',
+      diff,
+      carrying: gender==='male',
+      rooms,
+      winRoomIndex,
+      subGoal: { floor: subGoalFloor, roomIdx: subGoalRoomIdx, collected:false, locationRevealed:false,
+        itemName: gender==='male' ? 'glasses for the drink' : 'the assignment',
+        icon: gender==='male' ? '🥂' : '📚' },
+      friend,
+      students,
+      lift:{ down:false, timer: rand(diff.liftDownFreqMin, diff.liftDownFreqMax), cooldown:0 },
+      stairsBlock: (function(){
+        const b = {};
+        ALL_FLOORS.forEach(f=>{ b[f] = { blocked:false, timer: rand(diff.stairsBlockFreqMin, diff.stairsBlockFreqMax) }; });
+        return b;
+      })(),
+      professors: new Array(diff.professorSlots).fill(null),
+      profTimers: Array.from({length: diff.professorSlots}, (_,i)=> rand(diff.professorTimerMin*(1+i*0.3), diff.professorTimerMax*(1+i*0.3))),
+      distress: null,
+      distressTimer: rand(diff.distressFreqMin*0.5, diff.distressFreqMin),
+      lastAlertCause: null,
+      freezeHighlight: null,
+      stats: { alerts: 0 },
+      player:{
+        floor: gender==='male'?1:8,
+        x: gender==='male'?1.4:7,
+        state:'sneak', // sneak | run
+        moveDir:0,
+        facing:1,
+        hiding:false,
+        hideRoom:-1,
+        transiting:false,
+        transitTimer:0,
+        transitDest:null,
+        peeking:false,
+        peekTimer:0,
+        talking:false,
+        talkTimer:0,
+        knocking:false,
+        knockTimer:0,
+        helping:false,
+        helpTimer:0,
+        collecting:false,
+        collectTimer:0,
+        grace: diff.graceSeconds,
+      },
+      warden: (function(){
+        const startFloor = ALL_FLOORS[Math.floor(rand(0,ALL_FLOORS.length))];
+        let idx = WARDEN_SCHEDULE.indexOf(startFloor);
+        if(idx<0) idx = 0;
+        return {
+          floor: startFloor, x: startFloor===1?10:7, dir:1, mode:'patrol',
+          dwell: rand(diff.dwellMin*0.5, diff.dwellMin*0.8), scheduleIndex: idx,
+          alertActive:false, alertUntil:0, alertRampTimer:0, targetFloor:null,
+          stepTimer:0, stepFrom:null, stepTo:null, stairEncounterChecked:true,
+          fromFloor:null, arrivalMethod:null, arrivalGrace:0, liftDest:null,
+          headingTo:null, headingTargetFloor:null, headingIsAlert:false
+        };
+      })(),
+      cctv:{ t: rand(4, 60) },
+      keys:{left:false,right:false},
+      flashes:[],
+      over:false,
+      t:0
+    };
+  }
+
+  function cctvActive(){
+    const cycle = S.diff.cctvCycle, down = S.diff.cctvDowntime;
+    return (S.cctv.t % cycle) >= down;
+  }
+  function cctvRemaining(){
+    const cycle = S.diff.cctvCycle, down = S.diff.cctvDowntime;
+    const phase = S.cctv.t % cycle;
+    if(phase < down) return {active:false, s: Math.ceil(down-phase)};
+    return {active:true, s: Math.ceil(cycle-phase)};
+  }
+
+  function flash(msg, kind){
+    if(/warden|footsteps|camera|coming|calling for help|right here|shouting/i.test(msg)) AudioFX.alert(); else AudioFX.ui();
+    kind = kind||'info';
+    const id = Math.random().toString(36).slice(2);
+    S.flashes.push({id,msg,kind,ttl:2.6});
+  }
+
+  /* ================= WARDEN / PETS ================= */
+  function syncScheduleIndex(){
+    const idx = WARDEN_SCHEDULE.indexOf(S.warden.floor);
+    S.warden.scheduleIndex = idx<0 ? 0 : idx;
+  }
+
+  function wardenETA(){
+    const w = S.warden;
+    if(!w.alertActive) return null;
+    if(w.headingTo){
+      const exitX = w.headingTo==='lift' ? (LIFT_X-0.8) : (STAIR_X+0.8);
+      const walkTime = Math.abs(w.x-exitX) / (S.diff.wardenSpeed * (w.alertUntil>0?1.5:1));
+      const dist = Math.abs(w.floor - w.headingTargetFloor);
+      const rideTime = w.headingTo==='lift' ? (0.6+dist*0.45) : (dist*1.8);
+      return walkTime + rideTime;
+    }
+    if(w.mode==='lift'){
+      if(w.liftDest!==w.targetFloor) return -1; // this leg won't actually land on the target — he'll reroute after
+      return w.stepTimer;
+    }
+    if(w.mode==='stairs'){
+      const remainingHops = Math.abs(w.targetFloor - w.stepTo);
+      return w.stepTimer + remainingHops*1.8;
+    }
+    return -1; // alertActive but currently stuck/retrying — no precise ETA
+  }
+
+  function onWardenArrivePatrol(){
+    const w = S.warden;
+    const diff = S.diff;
+    w.mode = 'patrol';
+    syncScheduleIndex();
+    if(w.floor===S.player.floor && !S.player.hiding){
+      w.arrivalGrace = diff.alertRampSeconds;
+    }
+    if(w.alertActive){
+      w.alertActive = false;
+      w.alertUntil = 15;
+      w.dwell = rand(diff.dwellMin*0.7, diff.dwellMin*1.2);
+      if(w.floor===S.player.floor && !S.player.hiding){
+        flash("The warden bursts onto the floor — stay sharp.", 'info');
+      }
+    } else {
+      w.dwell = rand(diff.dwellMin, diff.dwellMax);
+      if(w.floor===S.player.floor && !S.player.hiding){
+        flash("Footsteps — the warden just stepped onto this floor.", 'info');
+      }
+    }
+  }
+
+  function checkStairwellEncounter(){
+    const w = S.warden, pl = S.player;
+    if(w.stairEncounterChecked || S.over || pl.grace>0) return;
+    let atRisk = false;
+    if(!pl.hiding){
+      if(!pl.transiting && pl.x<1.3 && (pl.floor===w.stepFrom || pl.floor===w.stepTo)) atRisk = true;
+      if(pl.transiting && pl.transitVia==='stairs'){
+        const a=pl.floor, b=pl.transitDest;
+        if((a===w.stepFrom && b===w.stepTo) || (a===w.stepTo && b===w.stepFrom)) atRisk = true;
+      }
+    }
+    if(!atRisk) return;
+    w.stairEncounterChecked = true;
+    if(Math.random() < 0.55){
+      gameOver('stairs');
+    } else {
+      flash("Close call — footsteps on the stairs, but he didn't see you.", 'info');
+    }
+  }
+
+  function checkLiftArrivalCatch(){
+    const w = S.warden, pl = S.player;
+    if(S.over || pl.grace>0 || pl.hiding || pl.transiting) return;
+    if(pl.floor===w.floor && pl.x>13.5){
+      gameOver('lift');
+    }
+  }
+
+  function stairsArrive(){
+    const w = S.warden;
+    w.floor = w.stepTo;
+    w.x = STAIR_X+0.8; w.dir = 1;
+    if(w.alertActive && w.floor!==w.targetFloor){
+      w.mode = 'patrol';
+      decideDeparture(w.targetFloor, true);
+      return;
+    }
+    onWardenArrivePatrol();
+  }
+
+  function liftArrive(){
+    const w = S.warden;
+    w.floor = w.liftDest;
+    w.x = LIFT_X-0.8; w.dir = -1;
+    S.lift.cooldown = 3;
+    checkLiftArrivalCatch();
+    if(S.over) return;
+    if(w.alertActive && w.floor!==w.targetFloor){
+      // The target changed mid-ride — finish this trip honestly, then re-route from here.
+      w.mode = 'patrol';
+      decideDeparture(w.targetFloor, true);
+      return;
+    }
+    onWardenArrivePatrol();
+  }
+
+  function decideDeparture(targetFloor, isAlert){
+    const w = S.warden;
+    if(w.floor===targetFloor){
+      if(isAlert){ w.alertActive = false; w.alertUntil = 15; }
+      return;
+    }
+    const liftOK = !S.lift.down;
+    const stairsOK = !S.stairsBlock[w.floor].blocked;
+    if(!liftOK && !stairsOK){
+      w.dwell = rand(isAlert?3:4, isAlert?6:7);
+      return;
+    }
+    const dist = Math.abs(w.floor-targetFloor);
+    let useLift;
+    if(isAlert){
+      useLift = (liftOK && stairsOK) ? (dist>=2 && Math.random()<0.7) : liftOK;
+    } else {
+      useLift = (liftOK && stairsOK) ? Math.random()<0.2 : liftOK;
+    }
+    w.headingTo = useLift ? 'lift' : 'stairs';
+    w.headingTargetFloor = targetFloor;
+    w.headingIsAlert = isAlert;
+    if(!isAlert && w.floor===S.player.floor && !S.player.hiding){
+      flash(useLift ? "The warden heads for the lift." : "The warden heads for the stairwell.", 'good');
+    }
+  }
+
+  function commitDeparture(){
+    const w = S.warden;
+    const target = w.headingTargetFloor;
+    const isAlert = w.headingIsAlert;
+    const liftOK = !S.lift.down;
+    const stairsOK = !S.stairsBlock[w.floor].blocked;
+    let method = w.headingTo;
+    if(method==='lift' && !liftOK) method = stairsOK ? 'stairs' : null;
+    if(method==='stairs' && !stairsOK) method = liftOK ? 'lift' : null;
+    w.headingTo = null;
+    if(!method){
+      // Blocked by the time he reached the door — wait it out, retry shortly.
+      w.dwell = rand(3,6);
+      return;
+    }
+    const dist = Math.abs(w.floor-target);
+    w.fromFloor = w.floor;
+    w.targetFloor = target;
+    if(method==='lift'){
+      w.mode = 'lift';
+      w.arrivalMethod = 'lift';
+      w.liftDest = target;
+      w.stepTimer = 0.6 + dist*0.45;
+      if(isAlert) flash("You hear the lift called from down the hall — he's coming.", 'info');
+    } else {
+      w.mode = 'stairs';
+      w.arrivalMethod = 'stairs';
+      const dir = target>w.floor ? 1 : -1;
+      w.stepFrom = w.floor; w.stepTo = w.floor+dir; w.stepTimer = 1.8;
+      w.stairEncounterChecked = false;
+      if(isAlert) flash("Footsteps on the stairs, getting louder.", 'info');
+    }
+  }
+
+  function updateWarden(dt){
+    const w = S.warden;
+    if(w.alertUntil>0) w.alertUntil = Math.max(0, w.alertUntil-dt);
+    if(w.alertRampTimer>0) w.alertRampTimer = Math.max(0, w.alertRampTimer-dt);
+    if(w.arrivalGrace>0) w.arrivalGrace = Math.max(0, w.arrivalGrace-dt);
+
+    if(w.mode==='stairs'){
+      checkStairwellEncounter();
+      if(S.over) return;
+      w.stepTimer -= dt;
+      if(w.stepTimer<=0) stairsArrive();
+      return;
+    }
+    if(w.mode==='lift'){
+      w.stepTimer -= dt;
+      if(w.stepTimer<=0) liftArrive();
+      return;
+    }
+
+    // patrol
+    if(w.headingTo){
+      const exitX = w.headingTo==='lift' ? (LIFT_X-0.8) : (STAIR_X+0.8);
+      const dir = exitX>w.x ? 1 : -1;
+      w.dir = dir;
+      const spd = S.diff.wardenSpeed * (w.alertUntil>0 ? 1.5 : 1);
+      w.x += dir*spd*dt;
+      if((dir===1 && w.x>=exitX) || (dir===-1 && w.x<=exitX)){
+        w.x = exitX;
+        commitDeparture();
+      }
+      return;
+    }
+
+    const boundsMin = w.floor===1 ? 0.6 : 1.8;
+    const boundsMax = w.floor===1 ? 14.4 : 13.2;
+    const spd = S.diff.wardenSpeed * (w.alertUntil>0 ? 1.5 : 1);
+    w.x += w.dir*spd*dt;
+    if(w.x<boundsMin){ w.x=boundsMin; w.dir=1; }
+    if(w.x>boundsMax){ w.x=boundsMax; w.dir=-1; }
+    w.dwell -= dt;
+    if(w.dwell<=0){
+      if(w.alertActive){
+        decideDeparture(w.targetFloor, true);
+      } else {
+        const liftOK = !S.lift.down, stairsOK = !S.stairsBlock[w.floor].blocked;
+        if(!liftOK && !stairsOK){
+          w.dwell = rand(4,7);
+        } else {
+          w.scheduleIndex = (w.scheduleIndex+1) % WARDEN_SCHEDULE.length;
+          decideDeparture(WARDEN_SCHEDULE[w.scheduleIndex], false);
+        }
+      }
+    }
+  }
+
+  function updateStudents(dt){
+    S.students.forEach(st=>{
+      if(st.cooldown>0) st.cooldown = Math.max(0,st.cooldown-dt);
+      if(st.spottedFlash>0) st.spottedFlash = Math.max(0,st.spottedFlash-dt);
+      if(st.mobile){
+        st.x += st.dir*0.55*dt;
+        if(st.x<2.2){ st.x=2.2; st.dir=1; }
+        if(st.x>12.8){ st.x=12.8; st.dir=-1; }
+      }
+    });
+  }
+
+  function updateProfessors(dt){
+    const diff = S.diff;
+    for(let slot=0; slot<S.professors.length; slot++){
+      const p = S.professors[slot];
+      if(p){
+        if(p.arrivalGrace>0) p.arrivalGrace = Math.max(0, p.arrivalGrace-dt);
+        if(!p.leaving){
+          p.timeLeft -= dt;
+          p.x += p.dir*0.9*dt;
+          if(p.x<1.4){ p.x=1.4; p.dir=1; }
+          if(p.x>13.6){ p.x=13.6; p.dir=-1; }
+          if(p.timeLeft<=0){
+            p.leaving = true;
+            const distToStairs = Math.abs(p.x-1.4), distToLift = Math.abs(p.x-13.6);
+            p.exitX = distToStairs<=distToLift ? 1.4 : 13.6;
+            p.dir = p.exitX>p.x ? 1 : -1;
+          }
+        } else {
+          p.x += p.dir*0.9*dt;
+          if((p.dir===1 && p.x>=p.exitX) || (p.dir===-1 && p.x<=p.exitX)){
+            p.x = p.exitX;
+            if(p.floor===S.player.floor) flash("The professor heads back to his office.", 'good');
+            S.professors[slot] = null;
+            S.profTimers[slot] = rand(diff.professorTimerMin, diff.professorTimerMax);
+          }
+        }
+      } else {
+        S.profTimers[slot] -= dt;
+        if(S.profTimers[slot]<=0){
+          S.profTimers[slot] = rand(diff.professorTimerMin, diff.professorTimerMax);
+          if(Math.random()<diff.professorSpawnChance){
+            const floor = (Math.random()<diff.professorFloorBiasChance)
+              ? S.player.floor
+              : ROOM_FLOORS[Math.floor(rand(0,ROOM_FLOORS.length))];
+            const enterViaStairs = Math.random()<0.5;
+            const entryX = enterViaStairs ? (STAIR_X+0.8) : (LIFT_X-0.8);
+            const dir = enterViaStairs ? 1 : -1;
+            S.professors[slot] = { floor, x: entryX, dir, timeLeft: rand(diff.professorDurationMin, diff.professorDurationMax), arrivalGrace: diff.alertRampSeconds, leaving:false, exitX:null };
+            if(floor===S.player.floor) flash(enterViaStairs ? "Someone's coming up the stairs — a professor." : "The lift doors open — a professor steps out.", 'info');
+          }
+        }
+      }
+    }
+  }
+
+  function activeProfessors(){
+    return S.professors.filter(p=>p);
+  }
+
+  function doCollect(){
+    AudioFX.pickup();
+    if(S.over) return;
+    const pl = S.player;
+    if(!S.subGoal.locationRevealed || S.subGoal.collected || pl.collecting || pl.knocking || pl.peeking || pl.talking || pl.helping) return;
+    const idx = nearestRoomIndex();
+    if(idx!==S.subGoal.roomIdx || pl.floor!==S.subGoal.floor) return;
+    pl.collecting = true;
+    pl.collectTimer = 1.5;
+    setTimeout(()=>{
+      if(!S) return;
+      S.subGoal.collected = true;
+      S.player.collecting = false;
+      flash("Got " + S.subGoal.itemName + ". Now get moving.", 'good');
+    }, 1500);
+  }
+
+  function doHelp(){
+    if(S.over) return;
+    const pl = S.player;
+    if(!S.distress || pl.knocking || pl.peeking || pl.talking || pl.helping) return;
+    const idx = nearestRoomIndex();
+    if(idx!==S.distress.roomIdx || pl.floor!==S.distress.floor) return;
+    pl.helping = true;
+    pl.helpTimer = 2.6;
+    setTimeout(()=>{
+      if(!S || !S.distress) return;
+      S.distress = null;
+      S.distressTimer = rand(70,120);
+      S.player.helping = false;
+      flash("Crisis averted. They won't say a word.", 'good');
+    }, 2600);
+  }
+
+  function updateDistress(dt){
+    const diff = S.diff;
+    if(S.distress){
+      S.distress.timeLeft -= dt;
+      if(S.distress.timeLeft<=0){
+        const floor = S.distress.floor;
+        S.distress = null;
+        S.distressTimer = rand(diff.distressFreqMin, diff.distressFreqMax);
+        S.lastAlertCause = "Someone kept shouting for help on floor "+floor+" and finally got the warden's attention.";
+        S.stats.alerts++;
+        routeWardenToFloor(floor);
+        flash("They wouldn't stop shouting — someone's coming to check.", 'info');
+      }
+      return;
+    }
+    if(!ROOM_FLOORS.includes(S.player.floor)) return;
+    S.distressTimer -= dt;
+    if(S.distressTimer<=0){
+      S.distressTimer = rand(diff.distressFreqMin, diff.distressFreqMax);
+      const floor = S.player.floor;
+      let idx;
+      do {
+        idx = Math.floor(rand(0,ROOMS_PER_FLOOR));
+      } while(
+        (S.gender==='male' && floor===8 && idx===S.winRoomIndex) ||
+        (!S.subGoal.collected && floor===S.subGoal.floor && idx===S.subGoal.roomIdx)
+      );
+      S.distress = { floor, roomIdx: idx, timeLeft: rand(diff.distressCountdownMin, diff.distressCountdownMax) };
+      flash("Someone's calling for help from one of the rooms!", 'info');
+    }
+  }
+
+  function liftInUse(){
+    return (S.player.transiting && S.player.transitVia==='lift') || S.warden.mode==='lift';
+  }
+
+  function updateBlockages(dt){
+    const diff = S.diff;
+    if(S.lift.cooldown>0) S.lift.cooldown = Math.max(0, S.lift.cooldown-dt);
+    // Lift: intermittently goes out of service, building-wide.
+    S.lift.timer -= dt;
+    if(S.lift.timer<=0){
+      if(!S.lift.down && (liftInUse() || S.lift.cooldown>0)){
+        // Someone's mid-ride, or just stepped off — don't yank the lift out from under them, wait a beat.
+        S.lift.timer = 1.5;
+      } else {
+        S.lift.down = !S.lift.down;
+        if(S.lift.down){
+          S.lift.timer = rand(diff.liftDownDurMin, diff.liftDownDurMax);
+          flash("The lift's out of service — someone's stuck it open somewhere.", 'info');
+        } else {
+          S.lift.timer = rand(diff.liftDownFreqMin, diff.liftDownFreqMax);
+          flash("The lift's running again.", 'good');
+        }
+      }
+    }
+    // Stairs: each floor's stairwell door can independently jam shut for a while.
+    ALL_FLOORS.forEach(f=>{
+      const b = S.stairsBlock[f];
+      b.timer -= dt;
+      if(b.timer<=0){
+        b.blocked = !b.blocked;
+        const onPlayerFloor = (S.player.floor===f);
+        if(b.blocked){
+          b.timer = rand(diff.stairsBlockDurMin, diff.stairsBlockDurMax);
+          if(onPlayerFloor) flash("The stairwell door here is jammed shut.", 'info');
+        } else {
+          b.timer = rand(diff.stairsBlockFreqMin, diff.stairsBlockFreqMax);
+          if(onPlayerFloor) flash("The stairwell door here is clear again.", 'good');
+        }
+      }
+    });
+  }
+
+  // Generic: send the warden toward any floor, whether it's about the player
+  // (a report) or just a disturbance (a distress call) he's investigating.
+  function routeWardenToFloor(floor){
+    const w = S.warden;
+    if(w.mode!=='patrol'){
+      // Already mid-ride/hop — just update the ultimate target, he'll re-route on arrival.
+      w.alertActive = true;
+      w.targetFloor = floor;
+      return;
+    }
+    if(w.headingTo){
+      // Already walking toward some door for another reason — reconsider from where he stands now.
+      w.alertActive = true;
+      decideDeparture(floor, true);
+      return;
+    }
+    if(w.floor===floor){
+      w.alertActive = false;
+      w.alertUntil = 15;
+      if(floor===S.player.floor){
+        w.alertRampTimer = S.diff.alertRampSeconds;
+        flash("He's right here on this floor — move, now!", 'info');
+      }
+      return;
+    }
+    w.alertActive = true;
+    w.targetFloor = floor;
+    decideDeparture(floor, true);
+  }
+
+  function triggerWardenAlert(msg){
+    const cause = msg || "Someone in the corridor clocked you — the warden's on high alert!";
+    S.lastAlertCause = cause;
+    S.stats.alerts++;
+    flash(cause, 'info');
+    routeWardenToFloor(S.player.floor);
+  }
+
+  /* ================= DETECTION ================= */
+  function checkDetection(){
+    const pl = S.player;
+    if(pl.hiding || pl.transiting || S.over || pl.grace>0) return;
+
+    // CCTV
+    if(pl.floor===1 && pl.x>13.7 && cctvActive()){
+      return gameOver('cctv');
+    }
+
+    // Warden
+    const w = S.warden;
+    const diff = S.diff;
+    if(w.floor===pl.floor && w.mode==='patrol' && w.arrivalGrace<=0){
+      const dx = pl.x - w.x;
+      const aligned = (dx*w.dir) >= 0;
+      let range = aligned ? (pl.state==='run'?diff.visionAlignedRun:diff.visionAlignedSneak) : (pl.state==='run'?diff.visionUnalignedRun:diff.visionUnalignedSneak);
+      if(w.alertUntil>0 && w.alertRampTimer<=0) range *= diff.alertVisionMult;
+      if(Math.abs(dx) < range){
+        return gameOver('warden');
+      }
+    }
+
+    // Professors — rare, brief spot-checks, direct catch (no report chain)
+    for(const p of activeProfessors()){
+      if(p.floor!==pl.floor || p.arrivalGrace>0) continue;
+      const dx = pl.x - p.x;
+      const aligned = (dx*p.dir) >= 0;
+      const range = aligned ? (pl.state==='run'?diff.profRangeAlignedRun:diff.profRangeAlignedSneak) : (pl.state==='run'?diff.profRangeUnalignedRun:diff.profRangeUnalignedSneak);
+      if(Math.abs(dx) < range){
+        return gameOver('professor');
+      }
+    }
+
+    // Ambient corridor NPCs — mostly harmless, but a negative one can silently
+    // report you if you get close. No way to tell which is which in advance.
+    for(const st of S.students){
+      if(st.floor!==pl.floor || st.cooldown>0 || st.disposition!=='negative') continue;
+      const range = pl.state==='run' ? diff.studentRangeRun : diff.studentRangeSneak;
+      if(Math.abs(pl.x-st.x) < range){
+        st.cooldown = 22;
+        st.spottedFlash = 1.6;
+        triggerWardenAlert("Someone in the corridor clocked you — word's going around.");
+        break;
+      }
+    }
+  }
+
+  /* ================= GAME OVER / WIN ================= */
+  function buildDebrief(reason){
+    const w = S.warden;
+    const lines = [];
+
+    if(reason==='warden'){
+      if(S.lastAlertCause && (w.alertActive || w.alertUntil>0)){
+        lines.push(S.lastAlertCause);
+      }
+      if(w.fromFloor!=null && w.fromFloor!==w.floor){
+        lines.push("He'd just arrived on floor "+w.floor+" via the "+w.arrivalMethod+", coming from floor "+w.fromFloor+".");
+      } else {
+        lines.push("He'd already been patrolling floor "+w.floor+" for a while.");
+      }
+    } else if(reason==='stairs'){
+      lines.push("You and the warden were both on the stairwell between floors "+w.stepFrom+" and "+w.stepTo+" at the same moment.");
+    } else if(reason==='lift'){
+      lines.push("He rode the lift up from floor "+(w.fromFloor!=null?w.fromFloor:'—')+" and stepped out right as you were there.");
+    } else if(reason==='professor'){
+      const p = activeProfessors().find(pp=>pp.floor===S.player.floor);
+      lines.push("A professor was doing an unscheduled spot-check on floor "+(p?p.floor:S.player.floor)+" — no warning, no report chain.");
+    } else if(reason==='cctv'){
+      lines.push("The floor-1 lift camera happened to be live at that exact moment.");
+    } else if(reason==='snitch'){
+      lines.push("Wrong door — that room's occupant wasn't friendly, and reacted immediately.");
+    } else if(reason===null){
+      const w2 = S.warden;
+      lines.push("Warden was on floor "+w2.floor+" when you finished — never got close.");
+    }
+
+    return lines;
+  }
+
+  function computeScore(won){
+    const diffMult = S.diff.scoreMult;
+    if(won){
+      const timeBonus = Math.max(0, Math.round(600 - S.t));
+      const stealthBonus = Math.max(0, 300 - S.stats.alerts*75);
+      const base = 1000;
+      const total = Math.round((base+timeBonus+stealthBonus)*diffMult);
+      return { total, won:true, lines: [
+        "Base: "+base,
+        "Speed bonus: +"+timeBonus,
+        "Stealth bonus: +"+stealthBonus+" ("+S.stats.alerts+" alert"+(S.stats.alerts===1?"":"s")+")",
+        S.diff.label+" difficulty: ×"+diffMult
+      ]};
+    } else {
+      const survival = Math.round(Math.min(400, S.t*2));
+      const total = Math.round(survival*diffMult);
+      return { total, won:false, lines: [
+        "Survival credit: "+survival+" ("+Math.round(S.t)+"s before caught)",
+        S.diff.label+" difficulty: ×"+diffMult
+      ]};
+    }
+  }
+
+  function gameOver(reason){
+    AudioFX.caught();
+    S.over = true;
+
+    // Make sure the warden is actually visible on screen at the moment of the catch,
+    // anchored at whichever landmark actually explains how he got there — without
+    // contradicting the direction/position that actually caused the catch.
+    const w = S.warden, pl = S.player;
+    const boundsMin = pl.floor===1 ? 0.6 : 1.8;
+    const boundsMax = pl.floor===1 ? 14.4 : 13.2;
+    w.alertUntil = Math.max(w.alertUntil, 1);
+
+    if(reason==='stairs'){
+      // Mid-hop, so his x/floor weren't meaningful in the corridor — snap to the stairs
+      // landing using the same natural arrival direction he always uses there.
+      w.floor = pl.floor;
+      w.mode = 'patrol';
+      w.x = clamp(STAIR_X+0.8, boundsMin, boundsMax);
+      w.dir = 1;
+      S.freezeHighlight = 'stairs';
+      flash("He comes barrelling out of the stairwell — right into you!", 'info');
+    } else if(reason==='lift'){
+      // liftArrive() already positioned him correctly at the lift doors with the right facing.
+      w.floor = pl.floor;
+      w.mode = 'patrol';
+      w.x = clamp(w.x, boundsMin, boundsMax);
+      S.freezeHighlight = 'lift';
+      flash("The lift doors slide open — it's him!", 'info');
+    }
+    // reason==='warden': a direct patrol catch — he's already correctly positioned,
+    // floored, and facing whichever way actually caught you. Don't touch any of it.
+
+    const map = {
+      cctv: ["📹","Caught on camera","The lift-lobby camera clocked you cold. Should've waited it out — or taken the stairs."],
+      warden: ["🔦","Spotted by the warden","He clocked you mid-corridor. No talking your way out of this one."],
+      snitch: ["📣","Ratted out","Wrong door. He was already shouting before you could close it."],
+      stairs: ["🚶","Ran into him on the stairs","Wrong stairwell, wrong moment — you two collided mid-flight."],
+      lift: ["🛗","Caught at the lift","The doors slid open and he was standing right there."],
+      professor: ["🧑‍🏫","Spot-checked","Wrong floor, wrong moment — a professor doing rounds clocked you cold."],
+    };
+    const [icon,title,text] = map[reason] || ["✖","Caught","You were caught."];
+    const debrief = buildDebrief(reason);
+    const score = computeScore(false);
+    setTimeout(()=>{
+      showEnd(icon,title,text,false,debrief,score);
+    }, 2000);
+  }
+
+  function winGame(){
+    AudioFX.win();
+    S.over = true;
+    const debrief = buildDebrief(null);
+    const score = computeScore(true);
+    if(S.gender==='male'){
+      showEnd("🍾","Delivered","Stashed, safe, and nobody's the wiser. Eighth floor never even noticed.", true, debrief, score);
+    } else {
+      showEnd("🚪","Home free","Back in the common area like you never left. Curfew survives another night.", true, debrief, score);
+    }
+  }
+
+  function showEnd(icon,title,text,won,debrief,score){
+    document.getElementById('endIcon').textContent = icon;
+    document.getElementById('endTitle').textContent = title;
+    document.getElementById('endTitle').style.color = won ? '#8fe0a3' : 'var(--danger)';
+    document.getElementById('endText').textContent = text;
+
+    if(score.total > bestScore) bestScore = score.total;
+    document.getElementById('scoreTotal').textContent = score.total;
+    document.getElementById('bestScoreText').textContent = bestScore;
+
+    const nameVal = (document.getElementById('nameInput').value || '').trim().slice(0,16);
+    const statusEl = document.getElementById('lbSubmitStatus');
+    if(!leaderboardConfigured()){
+      statusEl.textContent = 'Leaderboard not set up yet (see menu — View Leaderboard for setup steps).';
+    } else {
+      statusEl.textContent = 'Saving to leaderboard…';
+      submitScoreToLeaderboard({
+        name: nameVal || 'Anonymous',
+        score: score.total,
+        won: !!won,
+        gender: S.gender,
+        difficulty: S.diff.label,
+        ts: Date.now()
+      }, (ok, error)=>{
+        statusEl.textContent = ok
+          ? ('Saved to the leaderboard as "'+(nameVal || 'Anonymous')+'".')
+          : ('Leaderboard save failed: ' + (error || 'unknown error') + '. Score not saved.');
+      });
+    }
+
+    const scoreLines = document.getElementById('scoreLines');
+    scoreLines.innerHTML = '';
+    score.lines.forEach(line=>{
+      const d = document.createElement('div');
+      d.className = 'debrief-line';
+      d.textContent = line;
+      scoreLines.appendChild(d);
+    });
+
+    const list = document.getElementById('endDebrief');
+    list.innerHTML = '';
+    (debrief||[]).forEach(line=>{
+      const li = document.createElement('div');
+      li.className = 'debrief-line';
+      li.textContent = line;
+      list.appendChild(li);
+    });
+    setScreen('end');
+  }
+
+  /* ================= ACTIONS ================= */
+  function nearestRoomIndex(){
+    if(ROOM_FLOORS.indexOf(S.player.floor)===-1) return -1;
+    const x = S.player.x;
+    for(let i=0;i<ROOMS_PER_FLOOR;i++){
+      if(Math.abs(x-roomX(i))<0.42) return i;
+    }
+    return -1;
+  }
+
+  function nearestFriendIndex(){
+    const pl = S.player;
+    const f = S.friend;
+    if(f.floor===pl.floor && Math.abs(pl.x-f.x)<0.9) return true;
+    return false;
+  }
+
+  function doTalkToFriend(){
+    AudioFX.ui();
+    if(S.over) return;
+    const pl = S.player;
+    if(!nearestFriendIndex() || pl.talking || S.subGoal.locationRevealed) return;
+    pl.talking = true;
+    pl.talkTimer = 1.2;
+    setTimeout(()=>{
+      if(!S) return;
+      S.subGoal.locationRevealed = true;
+      S.friend.talked = true;
+      S.player.talking = false;
+      flash("Your friend: \"" + S.subGoal.itemName + " is in Room " + (S.subGoal.roomIdx+1) + " on floor " + S.subGoal.floor + ".\"", 'good');
+    }, 1200);
+  }
+
+  function doPeek(){
+    if(S.over) return;
+    const pl = S.player;
+    const idx = nearestRoomIndex();
+    if(idx<0 || pl.peeking) return;
+    pl.peeking = true;
+    pl.peekTimer = 1.1;
+    setTimeout(()=>{
+      if(!S){ return; }
+      const room = S.rooms[S.player.floor][idx];
+      room.revealed = true;
+      S.player.peeking = false;
+      flash("Peeked room "+(idx+1)+" — looks "+room.type+".", 'info');
+    }, 1100);
+  }
+
+  function doEnter(){
+    if(S.over) return;
+    const pl = S.player;
+    const idx = nearestRoomIndex();
+    if(idx<0 || pl.knocking) return;
+    const room = S.rooms[pl.floor][idx];
+    room.revealed = true;
+    if(room.type==='snitch'){
+      return gameOver('snitch');
+    }
+    if(room.type==='neutral'){
+      pl.knocking = true;
+      pl.knockTimer = 0.8;
+      setTimeout(()=>{
+        if(!S) return;
+        S.player.knocking = false;
+        flash("No answer — and you're still exposed in the hallway.", 'info');
+      }, 800);
+      return;
+    }
+    // friendly
+    if(pl.floor===8 && S.gender==='male' && S.carrying && idx===S.winRoomIndex){
+      if(!S.subGoal.collected){
+        flash(S.subGoal.locationRevealed
+          ? "Wrong without " + S.subGoal.itemName + " — grab it from Room " + (S.subGoal.roomIdx+1) + " on floor " + S.subGoal.floor + "."
+          : "Wrong without " + S.subGoal.itemName + " — your friend on floor " + S.friend.floor + " knows where.", 'info');
+      } else {
+        return winGame();
+      }
+    }
+    pl.hiding = true;
+    pl.hideRoom = idx;
+    flash("You duck into room "+(idx+1)+". Safe for now.", 'good');
+  }
+
+  function doExitRoom(){
+    if(S.over) return;
+    S.player.hiding = false;
+    S.player.hideRoom = -1;
+  }
+
+  function doStairs(dir){
+    if(S.over) return;
+    const pl = S.player;
+    if(pl.transiting) return;
+    if(S.distress && S.distress.floor===pl.floor){
+      flash("Can't just walk away — someone's still shouting for help.", 'info');
+      return;
+    }
+    if(S.stairsBlock[pl.floor].blocked){
+      flash("The stairwell door here is jammed — try the lift, or wait it out.", 'info');
+      return;
+    }
+    const dest = pl.floor + dir;
+    if(dest<1 || dest>8) return;
+    pl.transiting = true;
+    pl.transitTimer = 1.3;
+    pl.transitDest = dest;
+    pl.transitVia = 'stairs';
+  }
+
+  function doLift(dest){
+    if(S.over) return;
+    const pl = S.player;
+    if(pl.transiting) return;
+    if(S.distress && S.distress.floor===pl.floor){
+      flash("Can't just walk away — someone's still shouting for help.", 'info');
+      return;
+    }
+    if(S.lift.down){
+      flash("Lift's out of service right now — take the stairs.", 'info');
+      return;
+    }
+    if(pl.floor===1 && pl.x>13.7 && cctvActive()){
+      return gameOver('cctv');
+    }
+    const diff = Math.abs(dest-pl.floor);
+    pl.transiting = true;
+    pl.transitTimer = 0.6 + diff*0.45;
+    pl.transitDest = dest;
+    pl.transitVia = 'lift';
+  }
+
+  function doBlendIn(){
+    if(S.over) return;
+    if(!S.subGoal.collected){
+      flash(S.subGoal.locationRevealed
+        ? "Not without " + S.subGoal.itemName + " — grab it from Room " + (S.subGoal.roomIdx+1) + " on floor " + S.subGoal.floor + "."
+        : "Not without " + S.subGoal.itemName + " — your friend on floor " + S.friend.floor + " knows where.", 'info');
+      return;
+    }
+    winGame();
+  }
+
+  function finishTransit(){
+    const pl = S.player;
+    pl.floor = pl.transitDest;
+    pl.x = pl.transitVia==='lift' ? LIFT_X-0.2 : STAIR_X+0.2;
+    if(pl.transitVia==='lift') S.lift.cooldown = 3;
+    pl.transiting = false;
+    pl.transitDest = null;
+  }
+
+  /* ================= UPDATE LOOP ================= */
+  function update(dt){
+    if(S.over) return;
+    S.t += dt;
+    S.cctv.t += dt;
+
+    const pl = S.player;
+    if(pl.grace>0) pl.grace = Math.max(0, pl.grace-dt);
+
+    if(pl.peeking || pl.talking || pl.knocking || pl.helping || pl.collecting){
+      pl.peekTimer -= dt;
+    } else if(pl.transiting){
+      pl.transitTimer -= dt;
+      if(pl.transitTimer<=0) finishTransit();
+    } else if(!pl.hiding){
+      let dir = 0;
+      if(S.keys.left) dir -= 1;
+      if(S.keys.right) dir += 1;
+      pl.moveDir = dir;
+      if(dir!==0) pl.facing = dir;
+      const spd = pl.state==='run' ? RUN_SPEED : SNEAK_SPEED;
+      pl.x = clamp(pl.x + dir*spd*dt, CORRIDOR_MIN, CORRIDOR_MAX);
+    }
+
+    if(pl.moveDir!==0 && !pl.hiding) AudioFX.step(pl.state==='run');
+
+    updateWarden(dt);
+    if(S.over) return;
+    updateStudents(dt);
+    if(S.over) return;
+    updateBlockages(dt);
+    if(S.over) return;
+    updateProfessors(dt);
+    if(S.over) return;
+    updateDistress(dt);
+    if(S.over) return;
+    checkDetection();
+
+    S.flashes.forEach(f=>f.ttl-=dt);
+    S.flashes = S.flashes.filter(f=>f.ttl>0);
+  }
+
+  /* ================= RENDER ================= */
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  function resizeCanvas(){
+    const wrap = document.getElementById('stage-wrap');
+    canvas.width = wrap.clientWidth * devicePixelRatio;
+    canvas.height = wrap.clientHeight * devicePixelRatio;
+    canvas.style.width = wrap.clientWidth+'px';
+    canvas.style.height = wrap.clientHeight+'px';
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  function generateGrainTexture(){
+    const size = 128;
+    const noiseCanvas = document.createElement('canvas');
+    noiseCanvas.width = size; noiseCanvas.height = size;
+    const nctx = noiseCanvas.getContext('2d');
+    const imgData = nctx.createImageData(size, size);
+    for(let i=0;i<imgData.data.length;i+=4){
+      const v = Math.floor(Math.random()*255);
+      imgData.data[i] = v; imgData.data[i+1] = v; imgData.data[i+2] = v;
+      imgData.data[i+3] = Math.random()*60;
+    }
+    nctx.putImageData(imgData, 0, 0);
+    const grainEl = document.getElementById('grain');
+    if(grainEl) grainEl.style.backgroundImage = 'url(' + noiseCanvas.toDataURL() + ')';
+  }
+  generateGrainTexture();
+
+  function xToPx(x){
+    const W = canvas.width;
+    const pad = W*0.03;
+    return pad + (x/15) * (W-pad*2);
+  }
+
+  function drawCharacter(ctx, px, py, dir, radius, bodyColor, outline, bob, gait=0, kind='student'){
+    const bodyY=py-bob, moving=Math.abs(gait)>.02, stride=moving?Math.sin(gait)*radius*.48:0;
+    ctx.save();
+    // soft pooled shadow and subtle character halo
+    ctx.shadowColor=bodyColor;ctx.shadowBlur=radius*.65;
+    ctx.beginPath();ctx.ellipse(px,py+radius*.78,radius*.98,radius*.32,0,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,.48)';ctx.fill();ctx.shadowBlur=0;
+    // legs with alternating stride
+    ctx.lineCap='round';ctx.lineWidth=Math.max(2,radius*.25);ctx.strokeStyle=kind==='warden'?'#3b2430':'#111827';
+    ctx.beginPath();ctx.moveTo(px-radius*.18,bodyY+radius*.52);ctx.lineTo(px-radius*.22-stride,py+radius*.58);ctx.moveTo(px+radius*.18,bodyY+radius*.52);ctx.lineTo(px+radius*.22+stride,py+radius*.58);ctx.stroke();
+    // arms
+    ctx.lineWidth=Math.max(2,radius*.19);ctx.strokeStyle=bodyColor;
+    ctx.beginPath();ctx.moveTo(px-dir*radius*.42,bodyY-radius*.12);ctx.lineTo(px-dir*radius*.58+stride*.45,bodyY+radius*.42);ctx.moveTo(px+dir*radius*.42,bodyY-radius*.12);ctx.lineTo(px+dir*radius*.58-stride*.45,bodyY+radius*.38);ctx.stroke();
+    // torso with gentle highlight
+    const bodyGrad=ctx.createLinearGradient(px-radius*.5,bodyY,px+radius*.5,bodyY);
+    bodyGrad.addColorStop(0,bodyColor);bodyGrad.addColorStop(.55,bodyColor);bodyGrad.addColorStop(1,'rgba(0,0,0,.32)');
+    ctx.beginPath();ctx.ellipse(px,bodyY,radius*.62,radius*.92,0,0,Math.PI*2);ctx.fillStyle=bodyGrad;ctx.fill();
+    if(outline){ctx.strokeStyle=outline;ctx.lineWidth=Math.max(1.2,radius*.09);ctx.stroke();}
+    // head, hairline and face direction
+    ctx.beginPath();ctx.arc(px,bodyY-radius*.88,radius*.44,0,Math.PI*2);ctx.fillStyle=kind==='warden'?'#d7a47c':'#e8c3a0';ctx.fill();
+    ctx.fillStyle=kind==='warden'?'#29202a':'#292536';ctx.beginPath();ctx.arc(px-dir*radius*.04,bodyY-radius*1.03,radius*.39,Math.PI,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#171923';ctx.beginPath();ctx.arc(px+dir*radius*.19,bodyY-radius*.88,radius*.055,0,Math.PI*2);ctx.fill();
+    if(kind==='warden'){ctx.fillStyle='#e8a33d';ctx.fillRect(px-radius*.27,bodyY-radius*.24,radius*.54,radius*.13);}
+    ctx.restore();
+  }
+
+  function render(){
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle = '#0a0c12';
+    ctx.fillRect(0,0,W,H);
+    if(!S) return;
+
+    const floorHasRooms = ROOM_FLOORS.indexOf(S.player.floor)!==-1;
+    const midY = H*0.56;
+    const corridorTop = H*0.30, corridorBot = H*0.82;
+
+    // corridor floor — depth gradient instead of a flat fill
+    const floorGrad = ctx.createLinearGradient(0, corridorTop, 0, corridorBot);
+    floorGrad.addColorStop(0, '#12151f');
+    floorGrad.addColorStop(0.16, '#1a1f2e');
+    floorGrad.addColorStop(0.5, '#1e2434');
+    floorGrad.addColorStop(0.84, '#1a1f2e');
+    floorGrad.addColorStop(1, '#12151f');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(xToPx(0), corridorTop, xToPx(15)-xToPx(0), corridorBot-corridorTop);
+    ctx.strokeStyle = '#2c3247';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(xToPx(0), corridorTop, xToPx(15)-xToPx(0), corridorBot-corridorTop);
+    // polished floor seams and perspective depth lines
+    ctx.save();ctx.lineWidth=1;ctx.strokeStyle='rgba(132,150,184,.10)';
+    for(let i=1;i<15;i++){const xx=xToPx(i);ctx.beginPath();ctx.moveTo(xx,corridorTop+8);ctx.lineTo(xx,corridorBot-5);ctx.stroke();}
+    for(let j=1;j<=5;j++){const yy=corridorTop+(corridorBot-corridorTop)*j/6;ctx.strokeStyle='rgba(132,150,184,'+(0.035+j*.008)+')';ctx.beginPath();ctx.moveTo(xToPx(0),yy);ctx.lineTo(xToPx(15),yy);ctx.stroke();}
+    ctx.restore();
+
+    // ambient ceiling lights — flickering pools along the hallway
+    const fixtureXs = [1.6, 5.0, 8.5, 12.0, 14.3];
+    fixtureXs.forEach((fx,i)=>{
+      const flicker = 0.78 + 0.22*Math.sin(S.t*2.6 + i*2.3) * (0.6+0.4*Math.sin(S.t*0.7+i));
+      const px = xToPx(fx);
+      const poolR = xToPx(2.1)-xToPx(0);
+      const grad = ctx.createRadialGradient(px, corridorTop+ (corridorBot-corridorTop)*0.15, 2, px, corridorTop+(corridorBot-corridorTop)*0.15, poolR);
+      grad.addColorStop(0, 'rgba(232,163,61,'+(0.16*flicker).toFixed(3)+')');
+      grad.addColorStop(1, 'rgba(232,163,61,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(xToPx(0), corridorTop, xToPx(15)-xToPx(0), corridorBot-corridorTop);
+      // fixture glyph
+      ctx.fillStyle = 'rgba(232,163,61,'+(0.55*flicker).toFixed(3)+')';
+      ctx.fillRect(px-8, corridorTop+2, 16, 3);
+    });
+
+    // stairs icon
+    const stairsHighlight = S.freezeHighlight === 'stairs';
+    const stairsJammed = S.stairsBlock[S.player.floor].blocked;
+    ctx.fillStyle = stairsHighlight ? '#3a1520' : (stairsJammed ? '#2a1a1e' : '#232a3d');
+    ctx.fillRect(xToPx(0), corridorTop, xToPx(1.4)-xToPx(0), corridorBot-corridorTop);
+    if(stairsHighlight){
+      ctx.strokeStyle = '#e0475f';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(xToPx(0)+2, corridorTop+2, xToPx(1.4)-xToPx(0)-4, corridorBot-corridorTop-4);
+    }
+    ctx.fillStyle = stairsHighlight ? '#ff6b7f' : (stairsJammed ? '#e0475f' : '#8891a8');
+    ctx.font = (H*0.03)+'px monospace';
+    ctx.textAlign='center';
+    ctx.fillText(stairsHighlight ? 'STAIRS ⚠' : (stairsJammed ? 'STAIRS ✕' : 'STAIRS'), xToPx(0.7), corridorTop-8);
+    if(stairsHighlight){
+      ctx.fillStyle = '#e0475f';
+      ctx.font = 'bold '+(H*0.022)+'px sans-serif';
+      ctx.fillText('HE CAME FROM HERE ▼', xToPx(0.7), corridorTop-34);
+    }
+
+    // lift icon
+    const liftHighlight = S.freezeHighlight === 'lift';
+    ctx.fillStyle = liftHighlight ? '#3a1520' : (S.lift.down ? '#2a1a1e' : '#232a3d');
+    ctx.fillRect(xToPx(13.6), corridorTop, xToPx(15)-xToPx(13.6), corridorBot-corridorTop);
+    if(liftHighlight){
+      ctx.strokeStyle = '#e0475f';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(xToPx(13.6)+2, corridorTop+2, xToPx(15)-xToPx(13.6)-4, corridorBot-corridorTop-4);
+    }
+    ctx.fillStyle = liftHighlight ? '#ff6b7f' : (S.lift.down ? '#e0475f' : '#8891a8');
+    ctx.fillText(liftHighlight ? 'LIFT ⚠' : (S.lift.down ? 'LIFT ✕' : 'LIFT'), xToPx(14.3), corridorTop-8);
+    if(liftHighlight){
+      ctx.fillStyle = '#e0475f';
+      ctx.font = 'bold '+(H*0.022)+'px sans-serif';
+      ctx.fillText('HE CAME FROM HERE ▼', xToPx(14.3), corridorTop-34);
+    }
+
+    // cctv on floor 1
+    if(S.player.floor===1){
+      const active = cctvActive();
+      ctx.beginPath();
+      ctx.arc(xToPx(14.3), corridorTop-24, H*0.018, 0, Math.PI*2);
+      ctx.fillStyle = active ? '#e0475f' : '#3a3f52';
+      ctx.shadowColor = active ? '#e0475f' : 'transparent';
+      ctx.shadowBlur = active ? 14 : 0;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#5b6480';
+      ctx.font = (H*0.022)+'px monospace';
+      ctx.fillText(active?'REC':'OFF', xToPx(14.3), corridorTop-40);
+    }
+
+    // rooms
+    if(floorHasRooms){
+      const rooms = S.rooms[S.player.floor];
+      for(let i=0;i<ROOMS_PER_FLOOR;i++){
+        const rx = xToPx(roomX(i));
+        const w = (xToPx(1)-xToPx(0))*0.82;
+        const doorTop = corridorTop+8, doorBot = corridorBot-8;
+        const room = rooms[i];
+        let stroke = '#3a3f52', fill = '#1b202e';
+        if(room.revealed){
+          if(room.type==='friendly'){ stroke = '#4a9d5f'; fill='#182219'; }
+          else if(room.type==='snitch'){ stroke = '#e0475f'; fill='#2a151a'; }
+          else { stroke = '#e8a33d'; fill='#2a2214'; }
+        }
+        const isDistress = S.distress && S.distress.floor===S.player.floor && S.distress.roomIdx===i;
+        if(isDistress){ stroke = '#49c2d1'; fill = '#132a2e'; }
+        ctx.fillStyle = fill;
+        ctx.fillRect(rx-w/2, doorTop, w, doorBot-doorTop);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = (room.revealed || isDistress) ? 2.5 : 1.5;
+        ctx.strokeRect(rx-w/2, doorTop, w, doorBot-doorTop);
+        ctx.fillStyle = '#6b7390';
+        ctx.font = (H*0.026)+'px monospace';
+        ctx.fillText(String(i+1), rx, doorBot+ H*0.035);
+
+        if(room.revealed && !isDistress){
+          const icon = room.type==='friendly' ? '🎉' : room.type==='snitch' ? '📢' : '💤';
+          ctx.font = (H*0.036)+'px sans-serif';
+          ctx.fillText(icon, rx, doorTop + (doorBot-doorTop)*0.42);
+        }
+
+        if(isDistress){
+          ctx.fillStyle = '#49c2d1';
+          ctx.font = (H*0.024)+'px sans-serif';
+          ctx.fillText('SOS', rx, doorTop-10);
+        }
+
+        if(S.subGoal.collected && S.gender==='male' && S.player.floor===8 && i===S.winRoomIndex){
+          const haloGrad = ctx.createRadialGradient(rx, doorTop-18, 0, rx, doorTop-18, H*0.055);
+          haloGrad.addColorStop(0, 'rgba(232,163,61,0.45)');
+          haloGrad.addColorStop(1, 'rgba(232,163,61,0)');
+          ctx.fillStyle = haloGrad;
+          ctx.beginPath();
+          ctx.arc(rx, doorTop-18, H*0.055, 0, Math.PI*2);
+          ctx.fill();
+          ctx.fillStyle = '#e8a33d';
+          ctx.font = (H*0.05)+'px sans-serif';
+          ctx.fillText('★', rx, doorTop-18);
+          ctx.font = 'bold '+(H*0.02)+'px sans-serif';
+          ctx.fillText('TARGET', rx, doorTop-2);
+        }
+
+        if(S.subGoal.locationRevealed && S.player.floor===S.subGoal.floor && i===S.subGoal.roomIdx){
+          const haloColor = S.subGoal.collected ? 'rgba(143,224,163,0.4)' : 'rgba(73,194,209,0.4)';
+          const haloGrad2 = ctx.createRadialGradient(rx, doorTop-18, 0, rx, doorTop-18, H*0.055);
+          haloGrad2.addColorStop(0, haloColor);
+          haloGrad2.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = haloGrad2;
+          ctx.beginPath();
+          ctx.arc(rx, doorTop-18, H*0.055, 0, Math.PI*2);
+          ctx.fill();
+          ctx.font = (H*0.05)+'px sans-serif';
+          ctx.fillText(S.subGoal.collected ? '✅' : S.subGoal.icon, rx, doorTop-18);
+          ctx.fillStyle = S.subGoal.collected ? '#8fe0a3' : '#49c2d1';
+          ctx.font = 'bold '+(H*0.02)+'px sans-serif';
+          ctx.fillText(S.subGoal.collected ? 'DONE' : 'GRAB THIS', rx, doorTop-2);
+        }
+      }
+    } else {
+      ctx.fillStyle = '#5b6480';
+      ctx.font = (H*0.028)+'px sans-serif';
+      ctx.fillText('— common area —', xToPx(7.5), midY-40);
+    }
+
+    // students — ambient corridor presence, indistinguishable disposition, mostly harmless
+    S.students.forEach(st=>{
+      if(st.floor!==S.player.floor) return;
+      const bob = st.mobile ? Math.sin(S.t*6 + st.x*2.5)*H*0.006 : 0;
+      drawCharacter(ctx, xToPx(st.x), midY-H*0.10, st.dir, H*0.028, '#71809e', '#0a0c12', bob, st.mobile?S.t*7:0, 'student');
+      if(st.spottedFlash>0){
+        ctx.fillStyle = '#e0475f';
+        ctx.font = (H*0.026)+'px sans-serif';
+        ctx.fillText('!', xToPx(st.x), midY-H*0.10-H*0.06);
+      }
+    });
+
+    // the friend — highlights green once you're close enough to talk, stays green after you have
+    if(S.friend.floor===S.player.floor){
+      const f = S.friend;
+      const bob = f.mobile ? Math.sin(S.t*6 + f.x*2.5)*H*0.006 : 0;
+      const inRange = Math.abs(S.player.x - f.x) < 0.9;
+      const color = (f.talked || inRange) ? '#4a9d5f' : '#5b6480';
+      drawCharacter(ctx, xToPx(f.x), midY-H*0.10, f.dir, H*0.028, color, '#0a0c12', bob, f.mobile?S.t*7:0, 'friend');
+    }
+
+    // professors — rare, brief spot-checks
+    activeProfessors().forEach(p=>{
+      if(p.floor!==S.player.floor) return;
+      const px = xToPx(p.x), py = midY+H*0.03;
+
+      let fadeAlpha = 1;
+      if(p.arrivalGrace>0){
+        fadeAlpha = Math.max(0.12, 1 - (p.arrivalGrace / S.diff.alertRampSeconds));
+      }
+      ctx.save();
+      ctx.globalAlpha = fadeAlpha;
+
+      const range = (xToPx(2.2)-xToPx(0));
+      ctx.save();
+      const grad = ctx.createLinearGradient(px, py, px+p.dir*range, py);
+      grad.addColorStop(0, 'rgba(155,107,209,0.30)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(px, py-H*0.04);
+      ctx.lineTo(px+p.dir*range, py-H*0.07);
+      ctx.lineTo(px+p.dir*range, py+H*0.07);
+      ctx.lineTo(px, py+H*0.04);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      const bob = Math.sin(S.t*7 + p.x*1.7)*H*0.006;
+      drawCharacter(ctx, px, py, p.dir, H*0.03, '#a77de0', '#0a0c12', bob, S.t*7, 'professor');
+      ctx.restore();
+    });
+
+    // warden
+    if(S.warden.floor===S.player.floor && S.warden.mode==='patrol'){
+      const wx = xToPx(S.warden.x);
+      const wy = midY;
+      const alert = S.warden.alertUntil>0;
+
+      let fadeAlpha = 1;
+      if(S.warden.arrivalGrace>0){
+        fadeAlpha = Math.max(0.12, 1 - (S.warden.arrivalGrace / S.diff.alertRampSeconds));
+      }
+      ctx.save();
+      ctx.globalAlpha = fadeAlpha;
+
+      // vision cone
+      const range = (alert?1.6:1) * (xToPx(3)-xToPx(0));
+      ctx.save();
+      const grad = ctx.createLinearGradient(wx, wy, wx + S.warden.dir*range, wy);
+      grad.addColorStop(0, alert? 'rgba(224,71,95,0.38)':'rgba(232,163,61,0.30)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(wx, wy-H*0.05);
+      ctx.lineTo(wx + S.warden.dir*range, wy-H*0.09);
+      ctx.lineTo(wx + S.warden.dir*range, wy+H*0.09);
+      ctx.lineTo(wx, wy+H*0.05);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      const wbob = Math.sin(S.t*7 + S.warden.x*1.3)*H*0.007;
+      drawCharacter(ctx, wx, wy, S.warden.dir, H*0.034, alert ? '#ef5268' : '#c9762f', '#0a0c12', wbob, S.t*8, 'warden');
+      ctx.restore();
+    }
+
+    // player
+    const pl = S.player;
+    if(!pl.hiding){
+      const px = xToPx(pl.x), py = midY;
+      const pbob = pl.moveDir!==0 ? Math.sin(S.t*9)*H*0.008 : 0;
+      const bodyColor = pl.state==='run' ? '#fff2cf' : '#eef1f7';
+      drawCharacter(ctx, px, py, pl.facing, H*0.036, bodyColor, '#0a0c12', pbob, pl.moveDir!==0?S.t*(pl.state==='run'?15:7):0, 'player');
+      if(pl.peeking){
+        ctx.fillStyle='#49c2d1';
+        ctx.font=(H*0.024)+'px monospace';
+        ctx.fillText('…', px, py-H*0.09);
+      }
+      if(S.gender==='male' && S.carrying){
+        ctx.font = (H*0.03)+'px sans-serif';
+        ctx.fillText('🍾', px, py-H*0.1);
+      }
+    }
+
+    // floor label
+    document.getElementById('floor-label').textContent =
+      floorHasRooms ? ('floor '+S.player.floor+' corridor — rooms 1–12') : 'floor '+S.player.floor+' — common area';
+  }
+
+  /* ================= UI SYNC ================= */
+  function syncHUD(){
+    if(!S) return;
+    document.getElementById('floorNum').textContent = S.player.floor;
+    const mm = Math.floor(S.t/60), ss = Math.floor(S.t%60);
+    document.getElementById('timerText').textContent = mm+':'+(ss<10?'0':'')+ss;
+
+    const objectiveText = document.getElementById('objectiveText');
+    if(!S.subGoal.locationRevealed){
+      objectiveText.innerHTML = 'Find your friend — <b>Floor '+S.friend.floor+'</b>';
+    } else if(!S.subGoal.collected){
+      objectiveText.innerHTML = 'Get '+S.subGoal.itemName+' — <b>Room '+(S.subGoal.roomIdx+1)+', Floor '+S.subGoal.floor+'</b>';
+    } else if(S.gender==='male'){
+      objectiveText.innerHTML = 'Deliver the bottle — <b>Room '+(S.winRoomIndex+1)+', Floor 8</b>';
+    } else {
+      objectiveText.innerHTML = 'Get back — <b>common area, Floor 1</b>';
+    }
+    const alertOn = S.warden.alertActive || S.warden.alertUntil>0;
+    document.getElementById('alertDot').className = 'dot ' + (alertOn?'alert':'calm');
+    document.getElementById('alertText').textContent = alertOn ? 'ALERT' : 'CALM';
+
+    const tint = document.getElementById('alertTint');
+    if(tint){
+      let tintOpacity = 0;
+      if(S.warden.alertActive) tintOpacity = 0.55;
+      else if(S.warden.alertUntil>0) tintOpacity = 0.8;
+      tint.style.opacity = tintOpacity;
+    }
+
+    const etaBanner = document.getElementById('etaBanner');
+    const eta = wardenETA();
+    if(!S.over && eta!==null && S.warden.targetFloor===S.player.floor && !S.player.hiding){
+      etaBanner.style.display = 'flex';
+      const label = document.getElementById('etaLabel');
+      const w = S.warden;
+      const method = w.headingTo || (w.mode==='lift' || w.mode==='stairs' ? w.mode : null);
+      const via = method ? (' via the '+method) : '';
+      if(eta<0){
+        label.textContent = 'WARDEN ALERTED — HELD UP, BUT STILL COMING';
+      } else {
+        const gran = S.diff.etaGranularity;
+        const shown = gran<=1 ? Math.max(1,Math.ceil(eta)) : Math.max(gran, Math.ceil(eta/gran)*gran);
+        label.textContent = 'WARDEN INBOUND' + via + ' — ~' + shown + 's';
+      }
+    } else {
+      etaBanner.style.display = 'none';
+    }
+
+    const cctvChip = document.getElementById('cctvChip');
+    if(S.player.floor===1){
+      cctvChip.style.display='flex';
+      const info = cctvRemaining();
+      document.getElementById('cctvDot').className = 'dot '+(info.active?'alert':'off');
+      document.getElementById('cctvText').textContent = info.active ? 'CCTV LIVE' : ('CCTV DOWN '+info.s+'s');
+    } else {
+      cctvChip.style.display='none';
+    }
+
+    document.getElementById('modeBtn').className = S.player.state;
+    document.getElementById('modeBtn').textContent = 'Mode: ' + (S.player.state==='run'?'Run':'Sneak');
+
+    // flashes
+    const feed = document.getElementById('flash-feed');
+    feed.innerHTML='';
+    S.flashes.slice(-3).forEach(f=>{
+      const d = document.createElement('div');
+      d.className = 'flash-msg '+f.kind;
+      d.textContent = f.msg;
+      feed.appendChild(d);
+    });
+
+    // action row
+    const row = document.getElementById('actionRow');
+    row.innerHTML='';
+    const pl = S.player;
+    actionHandlers.length = 0;
+
+    if(S.over) return;
+
+    function addBtn(label, fn, cls){
+      const b = document.createElement('div');
+      b.className = 'btn '+(cls||'');
+      b.textContent = label;
+      b.dataset.actionIdx = actionHandlers.length;
+      actionHandlers.push(fn);
+      row.appendChild(b);
+    }
+
+    if(pl.transiting){
+      addBtn(pl.transitVia==='lift' ? 'Riding lift…' : 'On the stairs…', ()=>{}, 'ghost');
+      return;
+    }
+    if(pl.peeking){
+      addBtn('Peeking…', ()=>{}, 'ghost');
+      return;
+    }
+    if(pl.talking){
+      addBtn('Talking…', ()=>{}, 'ghost');
+      return;
+    }
+    if(pl.helping){
+      addBtn('Helping…', ()=>{}, 'ghost');
+      return;
+    }
+    if(pl.knocking){
+      addBtn('Knocking…', ()=>{}, 'ghost');
+      return;
+    }
+    if(pl.collecting){
+      addBtn('Collecting…', ()=>{}, 'ghost');
+      return;
+    }
+    if(pl.hiding){
+      addBtn('Exit room (or E)', doExitRoom, 'primary');
+      return;
+    }
+
+    const nearStairs = pl.x < 1.6;
+    const nearLift = pl.x > 13.2;
+    const roomIdx = nearestRoomIndex();
+    const nearFriend = nearestFriendIndex();
+
+    const distressHere = S.distress && S.distress.floor===pl.floor;
+    if(nearStairs){
+      if(distressHere){
+        addBtn('Blocked — help or wait it out', ()=>{}, 'ghost');
+      } else if(S.stairsBlock[pl.floor].blocked){
+        addBtn('Stairwell jammed here', ()=>{}, 'ghost');
+      } else {
+        if(pl.floor<8) addBtn('Stairs ▲ up (or ↑)', ()=>doStairs(1), 'primary');
+        if(pl.floor>1) addBtn('Stairs ▼ down (or ↓)', ()=>doStairs(-1), 'primary');
+      }
+    }
+    if(nearLift){
+      if(distressHere){
+        addBtn('Blocked — help or wait it out', ()=>{}, 'ghost');
+      } else if(S.lift.down){
+        addBtn('Lift out of service', ()=>{}, 'ghost');
+      } else {
+        ALL_FLOORS.filter(f=>f!==pl.floor).forEach(f=>{
+          addBtn('Lift → Fl.'+f+' (or '+f+')', ()=>doLift(f));
+        });
+      }
+    }
+    const isDistressDoor = S.distress && S.distress.floor===pl.floor && S.distress.roomIdx===roomIdx;
+    const isSubGoalDoor = S.subGoal.locationRevealed && !S.subGoal.collected && S.subGoal.floor===pl.floor && S.subGoal.roomIdx===roomIdx;
+    if(isDistressDoor){
+      addBtn('Help them ('+Math.ceil(S.distress.timeLeft)+'s) (or E)', doHelp, 'primary');
+    } else if(isSubGoalDoor){
+      addBtn('Collect '+S.subGoal.itemName+' (or E)', doCollect, 'primary');
+    } else if(roomIdx>=0){
+      addBtn('Peek room '+(roomIdx+1)+' (or Q)', doPeek);
+      addBtn('Enter room '+(roomIdx+1)+' (or E)', doEnter, 'danger');
+    }
+    if(nearFriend && !S.subGoal.locationRevealed){
+      addBtn('Talk to friend (or E)', doTalkToFriend, 'primary');
+    }
+    if(pl.floor===1 && S.gender==='female' && pl.x>5.5 && pl.x<9.5){
+      addBtn('Blend into common area (or E)', doBlendIn, 'primary');
+    }
+    if(row.children.length===0){
+      addBtn('Move to a door, the stairs, or the lift…', ()=>{}, 'ghost');
+    }
+  }
+
+  /* ================= INPUT ================= */
+  const actionHandlers = [];
+  document.getElementById('actionRow').addEventListener('click', e=>{
+    AudioFX.ui();
+    const idx = e.target && e.target.dataset ? e.target.dataset.actionIdx : undefined;
+    if(idx===undefined) return;
+    const fn = actionHandlers[idx];
+    if(fn) fn();
+  });
+
+  function triggerPrimaryAction(){
+    if(!S || S.over) return;
+    const pl = S.player;
+    if(pl.transiting || pl.peeking || pl.talking || pl.helping || pl.knocking || pl.collecting) return;
+    if(pl.hiding){ doExitRoom(); return; }
+
+    const roomIdx = nearestRoomIndex();
+    const nearFriend = nearestFriendIndex();
+    const isDistressDoor = S.distress && S.distress.floor===pl.floor && S.distress.roomIdx===roomIdx;
+    const isSubGoalDoor = S.subGoal.locationRevealed && !S.subGoal.collected && S.subGoal.floor===pl.floor && S.subGoal.roomIdx===roomIdx;
+
+    if(isDistressDoor){ doHelp(); return; }
+    if(isSubGoalDoor){ doCollect(); return; }
+    if(nearFriend && !S.subGoal.locationRevealed){ doTalkToFriend(); return; }
+    if(roomIdx>=0){ doEnter(); return; }
+    if(pl.floor===1 && S.gender==='female' && pl.x>5.5 && pl.x<9.5){ doBlendIn(); return; }
+  }
+
+  function triggerPeek(){
+    if(!S || S.over) return;
+    const pl = S.player;
+    if(pl.transiting || pl.peeking || pl.talking || pl.helping || pl.knocking || pl.collecting || pl.hiding) return;
+    const roomIdx = nearestRoomIndex();
+    if(roomIdx<0) return;
+    const isDistressDoor = S.distress && S.distress.floor===pl.floor && S.distress.roomIdx===roomIdx;
+    const isSubGoalDoor = S.subGoal.locationRevealed && !S.subGoal.collected && S.subGoal.floor===pl.floor && S.subGoal.roomIdx===roomIdx;
+    if(!isDistressDoor && !isSubGoalDoor) doPeek();
+  }
+
+  function triggerLiftFloor(floorNum){
+    if(!S || S.over) return;
+    const pl = S.player;
+    if(pl.transiting || pl.x<=13.2 || S.lift.down) return;
+    if(floorNum<1 || floorNum>8 || floorNum===pl.floor) return;
+    doLift(floorNum);
+  }
+
+  window.addEventListener('keydown', e=>{
+    if(!S || S.over) return;
+    if(e.code==='ArrowLeft'||e.code==='KeyA') { S.keys.left=true; e.preventDefault(); }
+    if(e.code==='ArrowRight'||e.code==='KeyD') { S.keys.right=true; e.preventDefault(); }
+    if(e.code==='ShiftLeft'||e.code==='ShiftRight') toggleMode();
+    if(e.code==='ArrowUp'||e.code==='KeyW'){
+      e.preventDefault();
+      if(S.player.x < 1.6) doStairs(1);
+    }
+    if(e.code==='ArrowDown'||e.code==='KeyS'){
+      e.preventDefault();
+      if(S.player.x < 1.6) doStairs(-1);
+    }
+    if(e.code==='KeyE'||e.code==='Space'||e.code==='Enter'){
+      e.preventDefault();
+      triggerPrimaryAction();
+    }
+    if(e.code==='KeyQ'){
+      e.preventDefault();
+      triggerPeek();
+    }
+    if(e.code.startsWith('Digit') || e.code.startsWith('Numpad')){
+      const n = parseInt(e.code.replace('Digit','').replace('Numpad',''), 10);
+      if(!isNaN(n)) triggerLiftFloor(n);
+    }
+  });
+  window.addEventListener('keyup', e=>{
+    if(!S) return;
+    if(e.code==='ArrowLeft'||e.code==='KeyA') S.keys.left=false;
+    if(e.code==='ArrowRight'||e.code==='KeyD') S.keys.right=false;
+  });
+
+  function bindHold(el, onFlag){
+    el.addEventListener('pointerdown', e=>{ e.preventDefault(); onFlag(true); });
+    ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev, ()=>onFlag(false)));
+  }
+  bindHold(document.getElementById('btnLeft'), v=>{ if(S) S.keys.left=v; });
+  bindHold(document.getElementById('btnRight'), v=>{ if(S) S.keys.right=v; });
+
+  function toggleMode(){
+    if(!S) return;
+    S.player.state = S.player.state==='run' ? 'sneak' : 'run';
+  }
+  document.getElementById('modeBtn').addEventListener('click', ()=>{AudioFX.ui();toggleMode();});
+
+  document.getElementById('helpBtn').addEventListener('click', ()=>{
+    alert("KEYBOARD: ← → or A/D to move. Shift to toggle Sneak/Run. ↑/↓ or W/S for stairs when near them. E (or Space/Enter) for the main action shown — enter a room, talk to your friend, collect, help, exit, or blend in. Q to peek a room. Number keys for the lift when near it.\n\nSNEAK = slow, quiet, hard to spot.\nRUN = fast, easy to spot.\n\nWhite dot = you. Orange dot = the warden (watch his cone, he only sees one way). Violet dot = a professor doing a rare spot-check — no warning, direct catch if he sees you, but he leaves after a while.\n\nGray dots = people around the floor. Most are harmless, but some will silently report you to the warden if you get close — there's no way to tell which, no warning, and no way to talk your way out of it. You'll see a ! over their head if one clocks you. One of them is also your friend and knows where to find your item — you're told which FLOOR at the start, but not who; approach people there and a Talk option appears only next to the actual friend — they'll also glow green as soon as you're close enough, and stay green afterward so you can spot them again.\n\nA cyan 'SOS' door means someone needs help — go Help them (takes a few seconds, exposed) or ignore it and risk the warden getting called once they give up shouting.\n\nDoor colors: green = friendly, you can duck inside and actually disappear from view. Amber = neutral, harmless but you're STILL standing in the open corridor the whole time. Red = snitch, instant trouble.\n\nStairs and the lift can both go down at random — jammed doors or an out-of-service lift, building-wide or per floor. This affects the warden too.\nFloor-1 lift camera goes dark for ~4s every ~60s — everywhere else is unwatched.");
+  });
+
+  /* ================= SCREENS ================= */
+  function setScreen(id){
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    if(id==='game'){ resizeCanvas(); AudioFX.startAmbience(); } else AudioFX.stopAmbience();
+  }
+
+  let selectedRole = null;
+  let selectedDifficulty = 'moderate';
+  document.querySelectorAll('.role-card').forEach(card=>{
+    card.addEventListener('click', ()=>{
+      AudioFX.ui();
+      document.querySelectorAll('.role-card').forEach(c=>c.classList.remove('selected'));
+      card.classList.add('selected');
+      selectedRole = card.dataset.role;
+      const btn = document.getElementById('startBtn');
+      btn.disabled = false;
+      btn.textContent = 'Begin — play as ' + (selectedRole==='male'?'him':'her');
+    });
+  });
+  document.querySelectorAll('.diff-card').forEach(card=>{
+    card.addEventListener('click', ()=>{
+      AudioFX.ui();
+      document.querySelectorAll('.diff-card').forEach(c=>c.classList.remove('selected'));
+      card.classList.add('selected');
+      selectedDifficulty = card.dataset.diff;
+    });
+  });
+  document.getElementById('startBtn').addEventListener('click', ()=>{
+    AudioFX.boot(); AudioFX.ui();
+    if(!selectedRole) return;
+    newGame(selectedRole, selectedDifficulty);
+    setScreen('game');
+    if(selectedRole==='male'){
+      flash("Get the bottle to a room on the 8th floor — but first, find your friend.", 'good');
+    } else {
+      flash("Corridor's clear for a few seconds — get moving.", 'good');
+    }
+    flash("Your friend is somewhere on floor " + S.friend.floor + " — find them, they'll tell you where to get " + S.subGoal.itemName + ".", 'info');
+  });
+  document.getElementById('retryBtn').addEventListener('click', ()=>{
+    AudioFX.ui();
+    setScreen('menu');
+  });
+
+  function renderLeaderboard(){
+    const statusEl = document.getElementById('lbStatus');
+    const listEl = document.getElementById('lbList');
+    listEl.innerHTML = '';
+
+    if(!leaderboardConfigured()){
+      statusEl.textContent = 'Not set up yet — see the comment block at the top of the <script> in this file for 3-minute Firebase setup steps. Until then, scores aren\'t shared.';
+      return;
+    }
+
+    statusEl.textContent = 'Loading…';
+    fetchLeaderboard((entries)=>{
+      if(entries===null){
+        statusEl.textContent = 'Could not reach the leaderboard. Check your connection and Firebase URL.';
+        return;
+      }
+      if(!Array.isArray(entries)){
+        statusEl.textContent = 'Firebase error: ' + (entries.error || 'Unknown database error');
+        return;
+      }
+      if(entries.length===0){
+        statusEl.textContent = 'No scores yet — be the first!';
+        return;
+      }
+      statusEl.textContent = 'Top '+entries.length+' scores, shared across everyone playing this file:';
+      entries.forEach((e,i)=>{
+        const row = document.createElement('div');
+        row.className = 'lb-row' + (i<3 ? ' top3' : '');
+        const rank = document.createElement('div');
+        rank.className = 'lb-rank';
+        rank.textContent = '#'+(i+1);
+        const info = document.createElement('div');
+        info.className = 'lb-info';
+        const name = document.createElement('div');
+        name.className = 'lb-name';
+        name.textContent = (e.name || 'Anonymous');
+        const meta = document.createElement('div');
+        meta.className = 'lb-meta';
+        const roleLabel = e.gender==='male' ? 'Him' : e.gender==='female' ? 'Her' : '—';
+        meta.textContent = (e.difficulty||'—') + ' · ' + roleLabel + ' · ' + (e.won ? 'Won' : 'Caught');
+        info.appendChild(name);
+        info.appendChild(meta);
+        const scoreEl = document.createElement('div');
+        scoreEl.className = 'lb-score';
+        scoreEl.textContent = (e.score!=null ? e.score : '—');
+        row.appendChild(rank);
+        row.appendChild(info);
+        row.appendChild(scoreEl);
+        listEl.appendChild(row);
+      });
+    });
+  }
+
+  document.getElementById('menuLbBtn').addEventListener('click', ()=>{
+    setScreen('leaderboard');
+    renderLeaderboard();
+  });
+  document.getElementById('endLbBtn').addEventListener('click', ()=>{
+    setScreen('leaderboard');
+    renderLeaderboard();
+  });
+  document.getElementById('lbBackBtn').addEventListener('click', ()=>{
+    setScreen('menu');
+  });
+
+  /* ================= LOOP ================= */
+  let last = performance.now();
+  function frame(now){
+    const dt = Math.min(0.05, (now-last)/1000);
+    last = now;
+    if(S && !S.over){
+      update(dt);
+    }
+    if(document.getElementById('game').classList.contains('active')){
+      render();
+      syncHUD();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  resizeCanvas();
+
+})();
+</script>
+</body>
+</html>
